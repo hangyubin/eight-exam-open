@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eight.paper.admin.mapper.ExamPaperGroupMapper">
+    
+    <resultMap type="ExamPaperGroup" id="ExamPaperGroupResult">
+        <result property="id"    column="id"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="groupName"    column="group_name"    />
+        <result property="defaultScore"    column="default_score"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <resultMap type="ExamPaperGroupBoby" id="ExamPaperGroupBodyResult">
+        <result property="id"    column="id"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="groupName"    column="group_name"    />
+        <result property="defaultScore"    column="default_score"    />
+        <result property="createTime"    column="create_time"    />
+        <collection  property="questions"   javaType="java.util.List"           resultMap="ExamPaperQuestionResult" />
+    </resultMap>
+
+    <resultMap type="ExamPaperQuestionBody" id="ExamPaperQuestionResult">
+        <result property="paperQuestionId"    column="paperQuestionId"    />
+        <result property="groupId"    column="group_id"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="versionId"    column="version_id"    />
+        <result property="score"    column="score"    />
+        <result property="subScores"    column="sub_scores"    />
+        <result property="questionCount"    column="question_count"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectExamPaperGroupVo">
+        select id, paper_id, group_name, default_score, create_time from exam_paper_group
+    </sql>
+
+    <select id="selectExamPaperGroupBodyList"
+            resultMap="ExamPaperGroupBodyResult">
+        select g.id, g.paper_id, group_name, g.default_score, g.create_time, q.version_id,  q.group_id,  q.score,  q.question_count,  q.create_time,q.id paperQuestionId,q.sub_scores from exam_paper_group g
+        left join exam_paper_question q on g.id=q.group_id
+        <where>
+            <if test="paperId != null "> and g.paper_id = #{paperId}</if>
+        </where>
+    </select>
+
+    <insert id="insertExamPaperGroup" parameterType="ExamPaperGroup" useGeneratedKeys="true" keyProperty="id">
+        insert into exam_paper_group
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="paperId != null">paper_id,</if>
+            <if test="groupName != null">group_name,</if>
+            <if test="defaultScore != null">default_score,</if>
+            <if test="createTime != null">create_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="paperId != null">#{paperId},</if>
+            <if test="groupName != null">#{groupName},</if>
+            <if test="defaultScore != null">#{defaultScore},</if>
+            <if test="createTime != null">#{createTime},</if>
+         </trim>
+    </insert>
+
+    <delete id="deleteExamPaperGroupByPaperId">
+        delete from exam_paper_group where paper_id = #{id}
+    </delete>
+</mapper>

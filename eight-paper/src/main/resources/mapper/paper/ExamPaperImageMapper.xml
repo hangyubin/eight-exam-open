@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eight.paper.admin.mapper.ExamPaperImageMapper">
+    
+    <resultMap type="ExamPaperImage" id="ExamPaperImageResult">
+        <result property="id"    column="id"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="userId"    column="user_id"    />
+        <result property="image"    column="image"    />
+        <result property="imageType"    column="image_type"    />
+        <result property="result"    column="result"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectExamPaperImageVo">
+        select id, paper_id, user_id, image, image_type, result, create_time from exam_paper_image
+    </sql>
+
+    <select id="selectExamPaperImageList" parameterType="ExamPaperImage" resultMap="ExamPaperImageResult">
+        <include refid="selectExamPaperImageVo"/>
+        <where>  
+            <if test="paperId != null "> and paper_id = #{paperId}</if>
+            <if test="userId != null "> and user_id = #{userId}</if>
+            <if test="image != null  and image != ''"> and image = #{image}</if>
+            <if test="imageType != null  and imageType != ''"> and image_type = #{imageType}</if>
+            <if test="result != null  and result != ''"> and result = #{result}</if>
+        </where>
+        order by id desc
+    </select>
+    
+    <select id="selectExamPaperImageById" parameterType="Integer" resultMap="ExamPaperImageResult">
+        <include refid="selectExamPaperImageVo"/>
+        where id = #{id}
+    </select>
+        
+    <insert id="insertExamPaperImage" parameterType="ExamPaperImage" useGeneratedKeys="true" keyProperty="id">
+        insert into exam_paper_image
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="paperId != null">paper_id,</if>
+            <if test="userId != null">user_id,</if>
+            <if test="image != null">image,</if>
+            <if test="imageType != null">image_type,</if>
+            <if test="result != null">result,</if>
+            <if test="createTime != null">create_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="paperId != null">#{paperId},</if>
+            <if test="userId != null">#{userId},</if>
+            <if test="image != null">#{image},</if>
+            <if test="imageType != null">#{imageType},</if>
+            <if test="result != null">#{result},</if>
+            <if test="createTime != null">#{createTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateExamPaperImage" parameterType="ExamPaperImage">
+        update exam_paper_image
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="paperId != null">paper_id = #{paperId},</if>
+            <if test="userId != null">user_id = #{userId},</if>
+            <if test="image != null">image = #{image},</if>
+            <if test="imageType != null">image_type = #{imageType},</if>
+            <if test="result != null">result = #{result},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteExamPaperImageById" parameterType="Integer">
+        delete from exam_paper_image where id = #{id}
+    </delete>
+
+    <delete id="deleteExamPaperImageByIds" parameterType="String">
+        delete from exam_paper_image where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

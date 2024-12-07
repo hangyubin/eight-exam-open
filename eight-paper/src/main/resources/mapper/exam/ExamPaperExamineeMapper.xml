@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eight.paper.admin.mapper.ExamPaperExamineeMapper">
+    
+    <resultMap type="ExamPaperExamineeResponse" id="ExamPaperExamineeResult">
+        <result property="id"    column="id"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="paperName"    column="paper_name"    />
+        <result property="userId"    column="user_id"    />
+        <result property="userName"    column="user_name"    />
+        <result property="nickName"    column="nick_name"    />
+        <result property="deptName"    column="dept_name"    />
+        <result property="status"    column="status"    />
+        <result property="submitTime"    column="submit_time"    />
+        <result property="gradeId"    column="grade_id"    />
+        <result property="gradeName"    column="gradeName"    />
+        <result property="gradeTime"    column="grade_time"    />
+        <result property="questionOrder"    column="question_order"    />
+        <result property="totalScore"    column="total_score"    />
+        <result property="comment"    column="comment"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectExamPaperExamineeVo">
+        select id, paper_id, user_id, status, submit_time, grade_id, grade_time, question_order, total_score, comment, create_time from exam_paper_examinee a,sys_user b
+    </sql>
+
+    <select id="selectExamPaperExamineeList" parameterType="ExamPaperExaminee" resultMap="ExamPaperExamineeResult">
+        select a.id, paper_id,paper_name, a.user_id, a.status, submit_time, grade_id, grade_time, question_order, total_score, comment, a.create_time,b.user_name,b.nick_name,d.dept_name,(select nick_name from sys_user c where a.user_id=c.user_id ) gradeName
+        from exam_paper_examinee a,sys_user b,exam_paper c,sys_dept d
+        <where>
+             a.user_id=b.user_id and a.paper_id=c.id and a.status in ('1','2') and b.dept_id=d.dept_id
+            <if test="paperId != null "> and paper_id = #{paperId}</if>
+            <if test="userId != null "> and a.user_id = #{userId}</if>
+            <if test="status != null  and status != ''"> and status = #{status}</if>
+            <if test="submitTime != null "> and submit_time = #{submitTime}</if>
+            <if test="gradeId != null "> and grade_id = #{gradeId}</if>
+            <if test="gradeTime != null "> and grade_time = #{gradeTime}</if>
+            <if test="questionOrder != null  and questionOrder != ''"> and question_order = #{questionOrder}</if>
+            <if test="totalScore != null "> and total_score = #{totalScore}</if>
+            <if test="comment != null  and comment != ''"> and comment = #{comment}</if>
+        </where>
+    </select>
+
+    <select id="selectExamPaperExamineeRecord"  resultMap="ExamPaperExamineeResult">
+        select a.id, paper_id,paper_name, a.user_id, a.status, submit_time, grade_id, grade_time, question_order, total_score, comment, a.create_time,b.nick_name userName,(select nick_name from sys_user c where a.user_id=c.user_id ) gradeName
+        from exam_paper_examinee a,sys_user b,exam_paper c
+        <where>
+            a.user_id=b.user_id and a.paper_id=c.id and a.status='2' and a.user_id = #{userId}
+            <if test="paperId != null "> and paper_id = #{paperId}</if>
+            <if test="paperName != null "> and paper_name = #{paperName}</if>
+        </where>
+        order by a.id desc
+    </select>
+    <select id="selectExamineeQuestionTypes" resultType="java.lang.Integer">
+        select distinct b.question_type from exam_paper_question a,question_base b,question_version c
+        where a.version_id=c.id and b.id=c.base_id and a.paper_id = #{id}
+        union
+        select distinct a.question_type from exam_paper_config a where a.paper_id = #{id}
+    </select>
+    <select id="selectExamPaperExamineeMarkQueue" resultType="com.eight.paper.admin.domain.model.ExamineeMarkQueue">
+        select id,user_id from exam_paper_examinee t where t.paper_id=#{paperId} and status ='1'
+    </select>
+
+
+    <insert id="insertExamPaperExaminee" parameterType="ExamPaperExaminee" useGeneratedKeys="true" keyProperty="id">
+        insert into exam_paper_examinee
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="paperId != null">paper_id,</if>
+            <if test="userId != null">user_id,</if>
+            <if test="status != null">status,</if>
+            <if test="submitTime != null">submit_time,</if>
+            <if test="gradeId != null">grade_id,</if>
+            <if test="gradeTime != null">grade_time,</if>
+            <if test="questionOrder != null">question_order,</if>
+            <if test="totalScore != null">total_score,</if>
+            <if test="comment != null">comment,</if>
+            <if test="createTime != null">create_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="paperId != null">#{paperId},</if>
+            <if test="userId != null">#{userId},</if>
+            <if test="status != null">#{status},</if>
+            <if test="submitTime != null">#{submitTime},</if>
+            <if test="gradeId != null">#{gradeId},</if>
+            <if test="gradeTime != null">#{gradeTime},</if>
+            <if test="questionOrder != null">#{questionOrder},</if>
+            <if test="totalScore != null">#{totalScore},</if>
+            <if test="comment != null">#{comment},</if>
+            <if test="createTime != null">#{createTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateExamPaperExaminee" parameterType="ExamPaperExaminee">
+        update exam_paper_examinee
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="paperId != null">paper_id = #{paperId},</if>
+            <if test="userId != null">user_id = #{userId},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="submitTime != null">submit_time = #{submitTime},</if>
+            <if test="gradeId != null">grade_id = #{gradeId},</if>
+            <if test="gradeTime != null">grade_time = #{gradeTime},</if>
+            <if test="questionOrder != null">question_order = #{questionOrder},</if>
+            <if test="totalScore != null">total_score = #{totalScore},</if>
+            <if test="comment != null">comment = #{comment},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+</mapper>

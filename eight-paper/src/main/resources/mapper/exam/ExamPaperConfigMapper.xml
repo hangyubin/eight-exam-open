@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eight.paper.admin.mapper.ExamPaperConfigMapper">
+    
+    <resultMap type="ExamPaperConfig" id="ExamPaperConfigResult">
+        <result property="id"    column="id"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="questionType"    column="question_type"    />
+        <result property="sections"    column="sections"    />
+        <result property="levels"    column="levels"    />
+        <result property="questionAmount"    column="question_amount"    />
+        <result property="defaultScore"    column="default_score"    />
+    </resultMap>
+
+    <sql id="selectExamPaperConfigVo">
+        select id, paper_id, question_type, sections, levels, question_amount, default_score from exam_paper_config
+    </sql>
+
+    <select id="selectExamPaperConfigList" parameterType="ExamPaperConfig" resultMap="ExamPaperConfigResult">
+        <include refid="selectExamPaperConfigVo"/>
+        <where>  
+            <if test="paperId != null "> and paper_id = #{paperId}</if>
+            <if test="questionType != null  and questionType != ''"> and question_type = #{questionType}</if>
+            <if test="sections != null  and sections != ''"> and sections = #{sections}</if>
+            <if test="levels != null  and levels != ''"> and levels = #{levels}</if>
+            <if test="questionAmount != null "> and question_amount = #{questionAmount}</if>
+            <if test="defaultScore != null "> and default_score = #{defaultScore}</if>
+        </where>
+    </select>
+
+        
+    <insert id="insertExamPaperConfig" parameterType="ExamPaperConfig" useGeneratedKeys="true" keyProperty="id">
+        insert into exam_paper_config
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="paperId != null">paper_id,</if>
+            <if test="questionType != null">question_type,</if>
+            <if test="sections != null">sections,</if>
+            <if test="levels != null">levels,</if>
+            <if test="questionAmount != null">question_amount,</if>
+            <if test="defaultScore != null">default_score,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="paperId != null">#{paperId},</if>
+            <if test="questionType != null">#{questionType},</if>
+            <if test="sections != null">#{sections},</if>
+            <if test="levels != null">#{levels},</if>
+            <if test="questionAmount != null">#{questionAmount},</if>
+            <if test="defaultScore != null">#{defaultScore},</if>
+         </trim>
+    </insert>
+
+    <delete id="deleteExamPaperConfigByPaperId">
+          delete from exam_paper_config where paper_id = #{id}
+    </delete>
+</mapper>

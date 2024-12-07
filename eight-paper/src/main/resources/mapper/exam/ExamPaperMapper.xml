@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eight.paper.admin.mapper.ExamPaperMapper">
+    
+    <resultMap type="ExamPaperBody" id="ExamPaperResult">
+        <result property="id"    column="id"    />
+        <result property="deptId"    column="dept_id"    />
+        <result property="depts"    column="depts"    />
+        <result property="paperName"    column="paper_name"    />
+        <result property="beginTime"    column="begin_time"    />
+        <result property="endTime"    column="end_time"    />
+        <result property="duration"    column="duration"    />
+        <result property="paperScore"    column="paper_score"    />
+        <result property="status"    column="status"    />
+        <result property="paperType"    column="paper_type"    />
+        <result property="composeType"    column="compose_type"    />
+        <result property="grades"    column="grades"    />
+        <result property="delFlag"    column="del_flag"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="patterns"    column="patterns"    />
+    </resultMap>
+
+    <sql id="selectExamPaperVo">
+        select id, dept_id, depts, paper_name, begin_time, end_time, duration, paper_score, status, paper_type, compose_type, grades, del_flag, create_by, create_time, update_by, update_time,patterns from exam_paper
+    </sql>
+
+    <select id="selectExamPaperList" parameterType="ExamPaper" resultMap="ExamPaperResult">
+        <include refid="selectExamPaperVo"/>
+        <where>  
+            <if test="deptId != null "> and dept_id = #{deptId}</if>
+            <if test="depts != null  and depts != ''"> and depts = #{depts}</if>
+            <if test="paperName != null  and paperName != ''"> and paper_name like concat('%', #{paperName}, '%')</if>
+            <if test="beginTime != null "> and begin_time = #{beginTime}</if>
+            <if test="endTime != null "> and end_time = #{endTime}</if>
+            <if test="duration != null "> and duration = #{duration}</if>
+            <if test="paperScore != null "> and paper_score = #{paperScore}</if>
+            <if test="status != null  and status != ''"> and status = #{status}</if>
+            <if test="paperType != null  and paperType != ''"> and paper_type = #{paperType}</if>
+            <if test="composeType != null  and composeType != ''"> and compose_type = #{composeType}</if>
+            <if test="grades != null  and grades != ''"> and grades = #{grades}</if>
+        </where>
+        order  by id desc
+    </select>
+    
+    <select id="selectExamPaperById" parameterType="Integer" resultMap="ExamPaperResult">
+        <include refid="selectExamPaperVo"/>
+        where id = #{id}
+    </select>
+    <select id="selectExamUserList" resultType="com.eight.paper.admin.domain.model.UserInfo">
+        select user_id userId,user_name userName,nick_name nickName from sys_user where user_id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+    <select id="selectExamineePaperList" parameterType="ExamPaper" resultMap="ExamPaperResult">
+        select * from (
+        select p.* from exam_paper p,sys_dept d,exam_paper_dept r where  p.id=r.paper_id and (find_in_set( r.dept_id , ancestors)  or d.dept_id=r.dept_id)
+         and d.dept_id = #{depts} and p.paper_type in (0,1) and now() between p.begin_time  and p.end_time and p.status ='1'
+        <if test="paperName != null  and paperName != ''"> and paper_name like concat('%', #{paperName}, '%')</if>
+        <if test="id != null "> and id = #{id}</if>
+        union
+        select p.* from exam_paper p,sys_dept d,exam_paper_dept r where  p.id=r.paper_id and (find_in_set( r.dept_id , ancestors)  or d.dept_id=r.dept_id)
+        and d.dept_id = #{depts} and p.paper_type = 2  and p.status ='1'
+        <if test="paperName != null  and paperName != ''"> and paper_name like concat('%', #{paperName}, '%')</if>
+        <if test="id != null "> and id = #{id}</if> ) tmp order by id desc
+    </select>
+    <select id="selectMarkPaperList" parameterType="ExamPaper" resultMap="ExamPaperResult">
+        select p.* from exam_paper p where p.status = '1' and find_in_set(#{grades},p.grades )
+         <if test="paperName != null  and paperName != ''"> and paper_name like concat('%', #{paperName}, '%')</if>
+        <if test="id != null "> and id = #{id}</if> order by id desc
+    </select>
+
+    <insert id="insertExamPaper" parameterType="ExamPaper" useGeneratedKeys="true" keyProperty="id">
+        insert into exam_paper
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="deptId != null">dept_id,</if>
+            <if test="depts != null">depts,</if>
+            <if test="paperName != null">paper_name,</if>
+            <if test="beginTime != null">begin_time,</if>
+            <if test="endTime != null">end_time,</if>
+            <if test="duration != null">duration,</if>
+            <if test="paperScore != null">paper_score,</if>
+            <if test="status != null">status,</if>
+            <if test="paperType != null">paper_type,</if>
+            <if test="composeType != null">compose_type,</if>
+            <if test="grades != null">grades,</if>
+            <if test="delFlag != null">del_flag,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="patterns != null">patterns,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="deptId != null">#{deptId},</if>
+            <if test="depts != null">#{depts},</if>
+            <if test="paperName != null">#{paperName},</if>
+            <if test="beginTime != null">#{beginTime},</if>
+            <if test="endTime != null">#{endTime},</if>
+            <if test="duration != null">#{duration},</if>
+            <if test="paperScore != null">#{paperScore},</if>
+            <if test="status != null">#{status},</if>
+            <if test="paperType != null">#{paperType},</if>
+            <if test="composeType != null">#{composeType},</if>
+            <if test="grades != null">#{grades},</if>
+            <if test="delFlag != null">#{delFlag},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="patterns != null">#{patterns},</if>
+         </trim>
+    </insert>
+
+    <insert id="insertExamPaperDepts" parameterType="ExamPaperDept">
+        insert into exam_paper_dept(paper_id,dept_id) values
+        <foreach item="item" index="index" collection="depts" separator=",">
+            (#{item.paperId},#{item.deptId})
+        </foreach>
+    </insert>
+
+
+    <update id="updateExamPaper" parameterType="ExamPaper">
+        update exam_paper
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="depts != null">depts = #{depts},</if>
+            <if test="paperName != null">paper_name = #{paperName},</if>
+            <if test="beginTime != null">begin_time = #{beginTime},</if>
+            <if test="endTime != null">end_time = #{endTime},</if>
+            <if test="duration != null">duration = #{duration},</if>
+            <if test="paperScore != null">paper_score = #{paperScore},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="paperType != null">paper_type = #{paperType},</if>
+            <if test="composeType != null">compose_type = #{composeType},</if>
+            <if test="grades != null">grades = #{grades},</if>
+            <if test="delFlag != null">del_flag = #{delFlag},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="patterns != null">patterns = #{patterns},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteExamPaperById" parameterType="Integer">
+        delete from exam_paper where id = #{id}
+    </delete>
+
+    <delete id="deleteExamPaperByIds" parameterType="String">
+        delete from exam_paper where id in 
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+    <delete id="deleteExamPaperDepts">
+         delete from exam_paper_dept where paper_id = #{paperId}
+    </delete>
+</mapper>

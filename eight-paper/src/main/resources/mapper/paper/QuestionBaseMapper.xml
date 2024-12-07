@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eight.paper.admin.mapper.QuestionBaseMapper">
+    
+    <resultMap type="QuestionBase" id="QuestionBaseResult">
+        <result property="id"    column="id"    />
+        <result property="deptId"    column="dept_id"    />
+        <result property="versionNo"    column="version_no"    />
+        <result property="questionType"    column="question_type"    />
+        <result property="repoId"    column="repo_id"    />
+        <result property="sectionId"    column="section_id"    />
+        <result property="level"    column="level"    />
+        <result property="delFlag"    column="del_flag"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <resultMap type="QuestionListBody" id="QuestionListResult">
+        <result property="id"    column="id"    />
+        <result property="deptId"    column="dept_id"    />
+        <result property="deptName"    column="deptName"    />
+        <result property="versionNo"    column="version_no"    />
+        <result property="questionType"    column="question_type"    />
+        <result property="repoId"    column="repo_id"    />
+        <result property="repoName"    column="repoName"    />
+        <result property="sectionId"    column="section_id"    />
+        <result property="sectionName"    column="sectionName"    />
+        <result property="level"    column="level"    />
+        <result property="title"    column="title"    />
+        <result property="content"    column="content"    />
+        <result property="delFlag"    column="del_flag"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"    column="update_time"    />
+    </resultMap>
+
+    <sql id="selectQuestionBaseVo">
+         select id, dept_id, version_no, question_type, repo_id, section_id, level, del_flag, create_by, create_time, update_by, update_time from question_base
+    </sql>
+
+    <select id="selectQuestionBaseList" parameterType="QuestionListBody" resultMap="QuestionListResult">
+        select a.id, a.dept_id, a.version_no, a.question_type, a.repo_id, a.section_id, a.level, a.del_flag,b.title,b.content, a.create_by, a.create_time, a.update_by, a.update_time,b.inner_text,
+        c.repo_name sectionName,(select r.repo_name from question_repo r where a.repo_id=r.repo_id) repoName,dept_name deptName
+        from question_base a,question_version b,question_repo c,sys_dept d
+        <where>
+            a.id=b.base_id and a.version_no=b.version_no and a.del_flag='0'  and a.section_id=c.repo_id and a.dept_id=d.dept_id
+            <if test="deptId != null "> and a.dept_id = #{deptId}</if>
+            <if test="versionNo != null "> and a.version_no = #{versionNo}</if>
+            <if test="questionType != null  and questionType != ''"> and a.question_type = #{questionType}</if>
+            <if test="repoId != null "> and a.repo_id = #{repoId}</if>
+            <if test="sectionId != null "> and (find_in_set(#{sectionId},c.ancestors) or a.section_id=#{sectionId})</if>
+            <if test="level != null  and level != ''"> and level = #{level}</if>
+            <if test="title != null  and title != ''"> and inner_text like concat('%', #{title}, '%')</if>
+        </where>
+        order by a.id desc
+    </select>
+    
+    <select id="selectQuestionBaseById" parameterType="Integer" resultMap="QuestionBaseResult">
+        <include refid="selectQuestionBaseVo"/>
+        where id = #{id}
+    </select>
+    <select id="selectQuestionBaseListRandom" resultMap="QuestionBaseResult">
+        select  * from (
+            select a.*,b.ancestors from question_base a,question_repo b where a.section_id=b.repo_id and a.del_flag='0' and question_type = #{questionType} and
+            a.section_id in
+            <foreach item="id" collection="sectionList" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+            union
+            select a.*,b.ancestors from question_base a,question_repo b where a.section_id=b.repo_id and a.del_flag='0' and question_type = #{questionType} and
+            <foreach item="id" collection="sectionList" open="(" separator="or" close=")">
+                find_in_set(#{id},b.ancestors)
+            </foreach>
+        ) q
+        <where>
+            <if test="levelList != null and levelList.length>0">
+                level in
+                <foreach item="id" collection="levelList" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+        </where>
+        order by rand() limit #{questionAmount}
+    </select>
+    <select id="selectQuestionBaseListByIds" resultMap="QuestionBaseResult">
+        <include refid="selectQuestionBaseVo"/>
+        where id in
+            <foreach item="id" collection="ids" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+    </select>
+
+    <insert id="insertQuestionBase" parameterType="QuestionBase" useGeneratedKeys="true" keyProperty="id">
+        insert into question_base
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="deptId != null">dept_id,</if>
+            <if test="versionNo != null">version_no,</if>
+            <if test="questionType != null">question_type,</if>
+            <if test="repoId != null">repo_id,</if>
+            <if test="sectionId != null">section_id,</if>
+            <if test="level != null and level != ''">level,</if>
+            <if test="delFlag != null">del_flag,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="deptId != null">#{deptId},</if>
+            <if test="versionNo != null">#{versionNo},</if>
+            <if test="questionType != null">#{questionType},</if>
+            <if test="repoId != null">#{repoId},</if>
+            <if test="sectionId != null">#{sectionId},</if>
+            <if test="level != null and level != ''">#{level},</if>
+            <if test="delFlag != null">#{delFlag},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+         </trim>
+    </insert>
+
+    <update id="updateQuestionBase" parameterType="QuestionBase">
+        update question_base
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="versionNo != null">version_no = #{versionNo},</if>
+            <if test="questionType != null">question_type = #{questionType},</if>
+            <if test="repoId != null">repo_id = #{repoId},</if>
+            <if test="sectionId != null">section_id = #{sectionId},</if>
+            <if test="level != null and level != ''">level = #{level},</if>
+            <if test="delFlag != null">del_flag = #{delFlag},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+        </trim>
+        where id = #{id}
+    </update>
+
+    <delete id="deleteQuestionBaseById" parameterType="Integer">
+         update  question_base set del_flag='1' where id = #{id}
+    </delete>
+
+    <delete id="deleteQuestionBaseByIds" parameterType="String">
+        update  question_base set del_flag='1' where id in
+        <foreach item="id" collection="array" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+</mapper>

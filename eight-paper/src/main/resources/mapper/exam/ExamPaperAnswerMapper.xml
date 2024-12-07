@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eight.paper.admin.mapper.ExamPaperAnswerMapper">
+    
+    <resultMap type="ExamPaperAnswer" id="ExamPaperAnswerResult">
+        <result property="id"    column="id"    />
+        <result property="examineeId"    column="examinee_id"    />
+        <result property="paperQuestionId"    column="paper_question_id"    />
+        <result property="versionId"    column="version_id"    />
+        <result property="seqNo"    column="seq_no"    />
+        <result property="answer"    column="answer"    />
+        <result property="correct"    column="correct"    />
+        <result property="score"    column="score"    />
+        <result property="mark"    column="mark"    />
+        <result property="remark"    column="remark"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectExamPaperAnswerVo">
+        select id, examinee_id, paper_question_id, version_id, seq_no, answer, correct, score, remark,mark, create_time from exam_paper_answer
+    </sql>
+
+    <select id="sumExamineeScore" resultType="java.math.BigDecimal">
+        select sum(score) from exam_paper_answer where examinee_id = #{examineeId}
+    </select>
+    <select id="selectExamineeAnswers" resultType="com.eight.paper.admin.domain.model.ExamineeAnswer">
+        select examinee_id,version_id,seq_no,answer,correct,score,remark from exam_paper_answer a,exam_paper_examinee b where a.examinee_id=b.id
+        and b.paper_id=#{id} order by version_id,seq_no;
+    </select>
+    <select id="selectExamineeAnswersByUserId" resultType="com.eight.paper.admin.domain.model.ExamineeAnswer">
+        select examinee_id,version_id,seq_no,answer,correct,score,remark from exam_paper_answer a,exam_paper_examinee b where a.examinee_id=b.id
+        and b.paper_id=#{id} and b.user_id=#{userId} order by version_id,seq_no;
+    </select>
+
+    <insert id="insertExamPaperAnswers">
+        insert into exam_paper_answer (examinee_id, paper_question_id, config_id, version_id, seq_no, answer, correct, score, mark, remark, create_time)  values
+        <foreach item="item" index="index" collection="examPaperAnswers" separator=",">
+            (#{item.examineeId},#{item.paperQuestionId},#{item.configId},#{item.versionId},#{item.seqNo},#{item.answer},#{item.correct},#{item.score},#{item.mark},#{item.remark},#{item.createTime})
+        </foreach>
+    </insert>
+
+    <update id="updateExamPaperAnswerByMark" parameterType="ExamPaperAnswer">
+        update exam_paper_answer
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="correct != null">correct = #{correct},</if>
+            <if test="score != null">score = #{score},</if>
+            <if test="mark != null">remark = #{mark},</if>
+        </trim>
+        where examinee_id = #{examineeId} and  paper_question_id = #{paperQuestionId} and seq_no = #{seqNo}
+    </update>
+
+
+    <delete id="deleteExamPaperAnswerByExamineeId" parameterType="Integer">
+         delete from exam_paper_answer where examinee_id = #{examineeId}
+    </delete>
+</mapper>

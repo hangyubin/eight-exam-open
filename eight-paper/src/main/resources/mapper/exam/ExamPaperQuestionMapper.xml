@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eight.paper.admin.mapper.ExamPaperQuestionMapper">
+    
+    <resultMap type="ExamPaperQuestion" id="ExamPaperQuestionResult">
+        <result property="id"    column="id"    />
+        <result property="paperId"    column="paper_id"    />
+        <result property="versionId"    column="version_id"    />
+        <result property="groupId"    column="group_id"    />
+        <result property="score"    column="score"    />
+        <result property="questionCount"    column="question_count"    />
+        <result property="subScores"    column="sub_scores"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectExamPaperQuestionVo">
+        select id, paper_id, version_id, group_id, score, question_count,sub_scores, create_time from exam_paper_question
+    </sql>
+    <insert id="insertExamPaperQuestions">
+        insert into exam_paper_question (paper_id, version_id, group_id, score, question_count, sub_scores) values
+        <foreach item="item" index="index" collection="questions" separator=",">
+            (#{item.paperId},#{item.versionId},#{item.groupId},#{item.score},#{item.questionCount},#{item.subScores})
+        </foreach>
+    </insert>
+
+
+    <delete id="deleteExamPaperQuestionByPaperId">
+        delete from exam_paper_question where paper_id = #{id}
+    </delete>
+</mapper>

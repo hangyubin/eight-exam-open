@@ -1,0 +1,55 @@
+ /**
+ * 试卷css样式布局处理
+ * Copyright (c) 2023 爱特法
+ */
+
+/** 试题 **/
+.question-option-label {
+	margin-top: 10px;
+	margin-bottom: 10px !important;
+  }
+.question-option-content-input {
+	margin-left: 10px;
+	margin-right: 5px;
+	width: 70%;
+}
+.question-option-remove {
+	margin-left: 15px;
+}
+.question-level-rate {
+	line-height: 2.5;
+}
+.question-sub-title {
+	display: inline;
+	margin:0px 10px
+}
+.question-answer {
+	background-color: rgb(87, 148, 247);
+	color:rgb(238, 238, 238);
+	margin-top: 10px;
+	margin-left: 15px
+}
+.question-noanswer {
+	background-color: rgb(238, 238, 238);
+	margin-top: 10px;
+	margin-left: 15px
+}
+.span-answer {
+	background-color: rgb(87,148,247);color: white;padding: 5px 10px 5px 10px;margin-left: 15px
+}
+.span-noanswer {
+	background-color: rgb(238,238,238);padding: 5px 10px 5px 10px;margin-left: 15px
+}
+.submit-paper {
+	margin-top: 25px;background-color: #ffd550;float:center;color: black;font-weight: 800
+}
+.question p {
+    display: inline;
+	line-height:2;
+}
+.question-card {
+	margin-top: 25px
+}
+.vue-treeselect__control {
+	line-height: 20px;
+}

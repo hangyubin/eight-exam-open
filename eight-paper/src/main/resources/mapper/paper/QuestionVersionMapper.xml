@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.eight.paper.admin.mapper.QuestionVersionMapper">
+    
+    <resultMap type="QuestionVersion" id="QuestionVersionResult">
+        <result property="id"    column="id"    />
+        <result property="deptId"    column="dept_id"    />
+        <result property="baseId"    column="base_id"    />
+        <result property="versionNo"    column="version_no"    />
+        <result property="content"    column="content"    />
+        <result property="title"    column="title"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="innerText"    column="inner_text"    />
+        <result property="createTime"    column="create_time"    />
+    </resultMap>
+
+    <sql id="selectQuestionVersionVo">
+        select id, dept_id, base_id, version_no, content, create_by,title, inner_text, create_time from question_version
+    </sql>
+
+    <select id="selectQuestionVersionList" parameterType="QuestionVersion" resultMap="QuestionVersionResult">
+        select a.id, a.dept_id, a.base_id, a.version_no, a.content, a.create_by,a.title, a.inner_text, a.create_time from question_version a,question_base b
+        <where>
+          a.base_id=b.id and a.version_no=b.version_no and b.del_flag='0'
+            <if test="deptId != null "> and a.dept_id = #{deptId}</if>
+            <if test="baseId != null "> and a.base_id = #{baseId}</if>
+            <if test="versionNo != null "> and a.version_no = #{versionNo}</if>
+            <if test="content != null  and content != ''"> and a.content = #{content}</if>
+            <if test="title != null  and title != ''"> and a.title = #{title}</if>
+            <if test="innerText != null  and innerText != ''"> and a.inner_text = #{innerText}</if>
+        </where>
+    </select>
+    
+    <select id="selectQuestionVersionById" parameterType="Integer" resultMap="QuestionVersionResult">
+        <include refid="selectQuestionVersionVo"/>
+        where id = #{id}
+    </select>
+    <select id="selectQuestionVersionListByIds" resultMap="QuestionVersionResult">
+        <include refid="selectQuestionVersionVo"/>
+        where id in
+        <foreach item="id" collection="ids" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <insert id="insertQuestionVersion" parameterType="QuestionVersion" useGeneratedKeys="true" keyProperty="id">
+        insert into question_version
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="deptId != null">dept_id,</if>
+            <if test="baseId != null">base_id,</if>
+            <if test="versionNo != null">version_no,</if>
+            <if test="content != null">content,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="title != null">title,</if>
+            <if test="innerText != null">inner_text,</if>
+            <if test="createTime != null">create_time,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="deptId != null">#{deptId},</if>
+            <if test="baseId != null">#{baseId},</if>
+            <if test="versionNo != null">#{versionNo},</if>
+            <if test="content != null">#{content},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="title != null">#{title},</if>
+            <if test="innerText != null">#{innerText},</if>
+            <if test="createTime != null">#{createTime},</if>
+         </trim>
+    </insert>
+</mapper>
