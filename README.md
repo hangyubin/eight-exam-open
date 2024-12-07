@@ -42,5 +42,5 @@
 ## 在线体验
 
 - admin/admin123
-- 演示地址：http://exam.aitefa.com/exam
+- 演示地址：http://test.aitefa.com/exam
 
