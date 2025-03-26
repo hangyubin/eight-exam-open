@@ -44,3 +44,5 @@
 - admin/admin123
 - 演示地址：http://test.aitefa.com/exam
 
+## 项目合作洽谈、技术咨询，请使用微信扫码添加好友，请注明来意。
+![](https://gitee.com/chinaiotcenter/eight-exam-open/blob/master/doc/qr.png,"微信)
