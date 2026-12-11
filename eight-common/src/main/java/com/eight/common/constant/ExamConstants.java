@@ -18,11 +18,6 @@ public class ExamConstants
     public static final String TEMP_MARK = "TempMark";
 
     /**
-     * 考试成员阅卷列表
-     */
-    public static final String EXAMINEE_MARK_QUEUE = "examineeMarkQueue:%s";
-
-    /**
      * 试卷试题分组，即大题
      */
     public static final String PAPER_GROUPS = "groups";
@@ -88,9 +83,9 @@ public class ExamConstants
     public static final String COMMENT = "comment";
 
     /**
-     * 试题类型名称
+     * 考试题型字典类型（题型标签与停用状态的唯一数据源）
      */
-    public static final String QUESTIONTYPE_NAMES = "单选题;多选题;填空题;名词解释;简答题;分析题;论述题;B1配伍题;A3A4单选题;A3A4多选题;判断题;影像题";
+    public static final String QUESTION_TYPE_DICT = "question_type";
 
     /**
      * 试题导入预设数量
@@ -141,4 +136,9 @@ public class ExamConstants
      * 试卷导出失败信息
      */
     public static final String EXAM_EXPORT_FAIL_INFO = "examExport:%s:failInfo";
+
+    /**
+     * 试卷导出整体失败标记（异步线程异常时写入，供进度监测返回终态）
+     */
+    public static final String EXAM_EXPORT_ERROR = "examExport:%s:error";
 }

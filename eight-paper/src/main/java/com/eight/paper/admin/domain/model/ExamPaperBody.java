@@ -18,7 +18,11 @@ public class ExamPaperBody extends ExamPaper
     List<ExamPaperConfig> configs;
     List<ExamPaperGroupBoby> groups;
     /**
-     * 阅卷状态：0未答卷，1已答未阅卷 2已阅卷
+     * 答卷状态：0未交卷，1已交卷，2已判分
      */
     String gradeStatus;
+    /**
+     * 当前登录考生本人的总得分（未交卷/未判分时为 null）
+     */
+    java.math.BigDecimal myScore;
 }

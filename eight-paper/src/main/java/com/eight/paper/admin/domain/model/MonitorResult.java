@@ -14,9 +14,18 @@ import javax.validation.constraints.NotBlank;
 @Data
 public class MonitorResult {
 
-    @ApiModelProperty("处理状态，0处理中，1完成")
+    @ApiModelProperty("处理状态，0处理中，1完成，2失败")
     private String status;
 
     @ApiModelProperty("处理结果")
     private String result;
+
+    @ApiModelProperty("计划处理总数")
+    private int presetAmount;
+
+    @ApiModelProperty("处理成功数")
+    private int successAmount;
+
+    @ApiModelProperty("处理失败数")
+    private int failAmount;
 }

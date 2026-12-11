@@ -76,29 +76,56 @@
 }
 
 .el-table {
+	border-radius: 8px;
+	overflow: hidden;
+	font-size: 13px;
+
 	.el-table__header-wrapper, .el-table__fixed-header-wrapper {
 		th {
 			word-break: break-word;
-			background-color: #f8f8f9;
-			color: #515a6e;
-			height: 40px;
+			background-color: #f5faf8;
+			color: #1a6b54;
+			height: 42px;
 			font-size: 13px;
+			font-weight: 600;
+			border-bottom: 2px solid #d6ede2;
 		}
 	}
+
 	.el-table__body-wrapper {
 		.el-button [class*="el-icon-"] + span {
 			margin-left: 1px;
 		}
+
+		.el-table__row {
+			transition: background-color .2s;
+
+			&:hover > td {
+				background-color: #f0faf5 !important;
+			}
+		}
+	}
+
+	// 斑马纹更柔和
+	&.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+		background: #fafcfb;
+	}
+
+	// 固定列阴影柔和化
+	.el-table-fixed-column--left,
+	.el-table-fixed-column--right {
+		box-shadow: 2px 0 8px rgba(26, 107, 84, 0.08);
 	}
 }
 
 /** 表单布局 **/
 .form-header {
-    font-size:15px;
-	color:#6379bb;
-	border-bottom:1px solid #ddd;
-	margin:8px 10px 25px 10px;
-	padding-bottom:5px
+    font-size: 15px;
+	color: #1a6b54;
+	border-bottom: 1px solid #e2efe9;
+	margin: 8px 10px 20px 10px;
+	padding-bottom: 8px;
+	font-weight: 600;
 }
 
 /** 表格布局 **/
@@ -178,12 +205,24 @@
 }
 
 .el-card__header {
-	padding: 14px 15px 7px;
-	min-height: 40px;
+	padding: 16px 20px 10px;
+	min-height: 44px;
+	border-bottom: 1px solid #eef2f0;
 }
 
 .el-card__body {
-	padding: 15px 20px 20px 20px;
+	padding: 16px 20px;
+}
+
+.el-card {
+	border-radius: 10px;
+	border: 1px solid #eef2f0;
+	box-shadow: 0 2px 12px rgba(26, 107, 84, 0.04);
+	transition: box-shadow .25s;
+
+	&:hover {
+		box-shadow: 0 4px 18px rgba(26, 107, 84, 0.08);
+	}
 }
 
 .card-box {

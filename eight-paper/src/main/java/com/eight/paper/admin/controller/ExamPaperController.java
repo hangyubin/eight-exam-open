@@ -134,6 +134,18 @@ public class ExamPaperController extends BaseController
     }
 
     /**
+     * 试卷审题审核（通过/驳回），审核通过后试卷才允许发布
+     */
+    @ApiOperation(value = "试卷审题审核（通过/驳回）")
+    @PreAuthorize("@ss.hasPermi('paper:paper:audit')")
+    @Log(title = "考试试卷审核", businessType = BusinessType.UPDATE)
+    @PostMapping("/audit")
+    public AjaxResult audit(@RequestBody ExamPaper examPaper)
+    {
+        return toAjax(examPaperService.auditPaper(examPaper.getId(), examPaper.getAuditStatus(), examPaper.getAuditRemark()));
+    }
+
+    /**
      * 删除考试试卷
      */
     @ApiOperation(value = "删除考试试卷")
@@ -149,8 +161,7 @@ public class ExamPaperController extends BaseController
      * 抽题组卷，获取试题信息
      */
     @ApiOperation(value = "抽题组卷，获取试题信息")
-    //@PreAuthorize("@ss.hasPermi('paper:paper:getQuestions')")
-    //@Log(title = "考试试卷", businessType = BusinessType.INSERT)
+    @PreAuthorize("@ss.hasPermi('paper:paper:add')")
     @PostMapping("/getQuestions")
     public AjaxResult getQuestions(@RequestBody ExamPaperBody examPaperBody)
     {
@@ -159,10 +170,21 @@ public class ExamPaperController extends BaseController
     }
 
     /**
+     * 抽题组卷前预览各题型可用题量与预计总分
+     */
+    @ApiOperation(value = "抽题组卷预览题量")
+    @PreAuthorize("@ss.hasPermi('paper:paper:add')")
+    @PostMapping("/countQuestions")
+    public AjaxResult countQuestions(@RequestBody ExamPaperBody examPaperBody)
+    {
+        return success(examPaperService.countQuestions(examPaperBody));
+    }
+
+    /**
      * 导出对应试卷所有考生考试列表
      */
     @ApiOperation(value = "导出对应试卷所有考生考试列表")
-//    @PreAuthorize("@ss.hasPermi('paper:paper:exportPapers')")
+    @PreAuthorize("@ss.hasPermi('paper:paper:export')")
     @Log(title = "考试试卷", businessType = BusinessType.EXPORT)
     @GetMapping("/exportPapers/{id}")
     public AjaxResult exportPapers(@PathVariable Integer id)
@@ -174,6 +196,7 @@ public class ExamPaperController extends BaseController
                 examPaperService.exportPapersById(id, uuid);
             } catch (Exception e) {
                 logger.error("导出试卷异常：", e);
+                examPaperService.markExportFailed(uuid, e.getMessage());
             }
         });
         return AjaxResult.success(uuid);

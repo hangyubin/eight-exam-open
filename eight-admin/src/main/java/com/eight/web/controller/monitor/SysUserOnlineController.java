@@ -25,7 +25,14 @@ import com.eight.system.service.ISysUserOnlineService;
 
 /**
  * 在线用户监控
- * 
+ *
+ * 实时在线判断逻辑：
+ *   Redis 中 login_tokens:* 全部用户 ∩ lastActiveTime > 3 分钟内 = 真在线
+ *   用户关浏览器/断网 → 不再发请求 → lastActiveTime 停住
+ *   超过 3 分钟 → 在线列表自动消失（Redis key 可能还在，但不计入在线）
+ *   显式调 /logout → Redis key 立即删除（最快下线）
+ *   Redis TTL（默认 120 分钟）兜底清理残留 key
+ *
  * @author eight
  */
 @RestController
@@ -38,34 +45,56 @@ public class SysUserOnlineController extends BaseController
     @Autowired
     private RedisCache redisCache;
 
+    /** 在线活跃窗口：最后活跃时间在此阈值内才算在线 */
+    private static final long ONLINE_WINDOW_MILLIS = 60 * 1000L; // 1 分钟
+
     @PreAuthorize("@ss.hasPermi('monitor:online:list')")
     @GetMapping("/list")
     public TableDataInfo list(String ipaddr, String userName)
     {
         Collection<String> keys = redisCache.keys(CacheConstants.LOGIN_TOKEN_KEY + "*");
+        long now = System.currentTimeMillis();
+
         List<SysUserOnline> userOnlineList = new ArrayList<SysUserOnline>();
         for (String key : keys)
         {
             LoginUser user = redisCache.getCacheObject(key);
+            if (user == null || user.getUser() == null)
+            {
+                continue;
+            }
+
+            // 活跃时间过滤：超过 3 分钟没请求 → 视为已离开，不列入在线
+            Long lastActive = user.getLastActiveTime();
+            if (lastActive != null && (now - lastActive) > ONLINE_WINDOW_MILLIS)
+            {
+                continue;
+            }
+
+            SysUserOnline online;
             if (StringUtils.isNotEmpty(ipaddr) && StringUtils.isNotEmpty(userName))
             {
-                userOnlineList.add(userOnlineService.selectOnlineByInfo(ipaddr, userName, user));
+                online = userOnlineService.selectOnlineByInfo(ipaddr, userName, user);
             }
             else if (StringUtils.isNotEmpty(ipaddr))
             {
-                userOnlineList.add(userOnlineService.selectOnlineByIpaddr(ipaddr, user));
+                online = userOnlineService.selectOnlineByIpaddr(ipaddr, user);
             }
-            else if (StringUtils.isNotEmpty(userName) && StringUtils.isNotNull(user.getUser()))
+            else if (StringUtils.isNotEmpty(userName))
             {
-                userOnlineList.add(userOnlineService.selectOnlineByUserName(userName, user));
+                online = userOnlineService.selectOnlineByUserName(userName, user);
             }
             else
             {
-                userOnlineList.add(userOnlineService.loginUserToUserOnline(user));
+                online = userOnlineService.loginUserToUserOnline(user);
+            }
+
+            if (online != null)
+            {
+                userOnlineList.add(online);
             }
         }
         Collections.reverse(userOnlineList);
-        userOnlineList.removeAll(Collections.singleton(null));
         return getDataTable(userOnlineList);
     }
 

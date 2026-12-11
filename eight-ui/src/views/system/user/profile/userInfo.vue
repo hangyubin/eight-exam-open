@@ -2,7 +2,10 @@
   <el-form ref="form" :model="user" :rules="rules" label-width="80px">
     <el-form-item label="用户昵称" prop="nickName">
       <el-input v-model="user.nickName" maxlength="30" />
-    </el-form-item> 
+    </el-form-item>
+    <el-form-item label="所属部门" prop="deptId">
+      <treeselect v-model="user.deptId" :options="deptOptions" placeholder="请选择所属医院/科室" :disable-branch-nodes="false" />
+    </el-form-item>
     <el-form-item label="手机号码" prop="phonenumber">
       <el-input v-model="user.phonenumber" maxlength="11" />
     </el-form-item>
@@ -28,11 +31,13 @@
 </template>
 
 <script>
-import { updateUserProfile } from "@/api/system/user";
+import { updateUserProfile, profileDeptTree } from "@/api/system/user";
 import userPhoto from "./userPhoto";
+import Treeselect from "@riophae/vue-treeselect";
+import "@riophae/vue-treeselect/dist/vue-treeselect.css";
 
 export default {
-  components: { userPhoto},
+  components: { userPhoto, Treeselect},
   props: {
     user: {
       type: Object
@@ -40,6 +45,8 @@ export default {
   },
   data() {
     return {
+      // 可选部门树（不含顶级机构）
+      deptOptions: [],
       // 表单校验
       rules: {
         nickName: [
@@ -64,12 +71,23 @@ export default {
       }
     };
   },
+  created() {
+    this.getDeptTree();
+  },
   methods: {
+    /** 查询可选部门树 */
+    getDeptTree() {
+      profileDeptTree().then(response => {
+        this.deptOptions = response.data;
+      });
+    },
     submit() {
       this.$refs["form"].validate(valid => {
         if (valid) {
           updateUserProfile(this.user).then(response => {
             this.$modal.msgSuccess("修改成功");
+            // 通知父页面刷新左侧个人信息（部门等）
+            this.$emit("updated");
           });
         }
       });

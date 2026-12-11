@@ -1,55 +1,196 @@
  /**
  * 试卷css样式布局处理
  * Copyright (c) 2023 爱特法
+ * 医疗考试系统 - 低饱和稳重风格
  */
 
-/** 试题 **/
+/** 试题容器卡片 **/
+.question-card {
+	margin-top: 20px;
+	border-radius: 10px;
+	border: 1px solid #eef2f0;
+	box-shadow: 0 2px 12px rgba(26, 107, 84, 0.04);
+	transition: box-shadow .25s;
+
+	&:hover {
+		box-shadow: 0 4px 18px rgba(26, 107, 84, 0.08);
+	}
+
+	.question {
+		padding: 4px 0;
+		line-height: 2;
+
+		p {
+			display: inline;
+			line-height: 2;
+			color: #3c4842;
+		}
+	}
+}
+
+/** 题干标题 **/
+.question-title {
+	display: flex;
+	align-items: center;
+	font-weight: 600;
+	color: #1a6b54;
+	margin-bottom: 12px;
+	font-size: 14px;
+
+	.question-index {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 26px;
+		height: 26px;
+		border-radius: 50%;
+		background: linear-gradient(135deg, #30B08F, #34c9a2);
+		color: #fff;
+		font-size: 13px;
+		font-weight: 700;
+		margin-right: 10px;
+		flex-shrink: 0;
+	}
+}
+
+/** 选项样式 **/
 .question-option-label {
 	margin-top: 10px;
 	margin-bottom: 10px !important;
-  }
+	display: flex;
+	align-items: flex-start;
+}
+
 .question-option-content-input {
 	margin-left: 10px;
 	margin-right: 5px;
 	width: 70%;
 }
+
 .question-option-remove {
 	margin-left: 15px;
 }
+
+.question-option-letter {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 22px;
+	height: 22px;
+	border-radius: 4px;
+	background: #f0faf5;
+	color: #1a6b54;
+	font-size: 12px;
+	font-weight: 600;
+	margin-right: 8px;
+	flex-shrink: 0;
+}
+
+/** 难度评分 **/
 .question-level-rate {
 	line-height: 2.5;
 }
+
 .question-sub-title {
 	display: inline;
-	margin:0px 10px
+	margin: 0px 10px;
+	color: #6b7a72;
+	font-size: 13px;
 }
+
+/** 答案/无答案标签 **/
 .question-answer {
-	background-color: rgb(87, 148, 247);
-	color:rgb(238, 238, 238);
+	background: linear-gradient(135deg, #30B08F, #2a9a7c);
+	color: #fff;
 	margin-top: 10px;
-	margin-left: 15px
+	margin-left: 15px;
+	padding: 3px 12px;
+	border-radius: 4px;
+	font-size: 12px;
+	font-weight: 500;
 }
+
 .question-noanswer {
-	background-color: rgb(238, 238, 238);
+	background: #f0f2f1;
+	color: #6b7a72;
 	margin-top: 10px;
-	margin-left: 15px
+	margin-left: 15px;
+	padding: 3px 12px;
+	border-radius: 4px;
+	font-size: 12px;
 }
+
 .span-answer {
-	background-color: rgb(87,148,247);color: white;padding: 5px 10px 5px 10px;margin-left: 15px
+	background: linear-gradient(135deg, #30B08F, #2a9a7c);
+	color: #fff;
+	padding: 5px 12px;
+	margin-left: 15px;
+	border-radius: 4px;
+	font-size: 13px;
+	font-weight: 500;
 }
+
 .span-noanswer {
-	background-color: rgb(238,238,238);padding: 5px 10px 5px 10px;margin-left: 15px
+	background: #f0f2f1;
+	color: #6b7a72;
+	padding: 5px 12px;
+	margin-left: 15px;
+	border-radius: 4px;
+	font-size: 13px;
 }
+
+/** 交卷按钮 **/
 .submit-paper {
-	margin-top: 25px;background-color: #ffd550;float:center;color: black;font-weight: 800
+	margin-top: 25px;
+	background: linear-gradient(135deg, #f5a623, #f7b733);
+	float: center;
+	color: #3d2c00;
+	font-weight: 700;
+	border-radius: 8px;
+	border: none;
+	padding: 12px 36px;
+	box-shadow: 0 4px 14px rgba(245, 166, 35, 0.3);
+	transition: all .25s;
+
+	&:hover {
+		transform: translateY(-1px);
+		box-shadow: 0 6px 20px rgba(245, 166, 35, 0.4);
+	}
 }
-.question p {
-    display: inline;
-	line-height:2;
-}
-.question-card {
-	margin-top: 25px
-}
+
 .vue-treeselect__control {
 	line-height: 20px;
+}
+
+/** 答题卡容器 **/
+.answer-card-container {
+	position: sticky;
+	top: 20px;
+}
+
+/** 考试须知卡片 **/
+.exam-notice-card {
+	background: linear-gradient(135deg, #f5faf8, #eaf5f0);
+	border-left: 3px solid #30B08F;
+	border-radius: 8px;
+	padding: 16px 20px;
+	margin-bottom: 16px;
+
+	h3 {
+		color: #1a6b54;
+		margin-bottom: 10px;
+		font-size: 15px;
+		font-weight: 600;
+	}
+
+	ul {
+		padding-left: 20px;
+		color: #4a5550;
+		font-size: 13px;
+		line-height: 1.9;
+
+		li {
+			margin-bottom: 4px;
+		}
+	}
 }

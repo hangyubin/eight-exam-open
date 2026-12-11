@@ -87,6 +87,14 @@ export function updateUserProfile(data) {
   })
 }
 
+// 个人中心可选部门树（考生自助调整所属部门）
+export function profileDeptTree() {
+  return request({
+    url: '/system/user/profile/deptTree',
+    method: 'get'
+  })
+}
+
 // 用户密码重置
 export function updateUserPwd(oldPassword, newPassword) {
   const data = {

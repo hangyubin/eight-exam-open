@@ -71,6 +71,36 @@ public interface QuestionBaseMapper
     public int deleteQuestionBaseByIds(Integer[] ids);
 
     /**
+     * 一键清除指定题库章节（含子章节）下的全部试题（逻辑删除）
+     *
+     * @param sectionId 题库章节节点id
+     * @return 清除条数
+     */
+    public int clearQuestionsBySectionId(Integer sectionId);
+
+    /**
+     * 一键清空整个题库（所有章节的试题，逻辑删除）
+     *
+     * @return 清除条数
+     */
+    public int clearAllQuestions();
+
+    /**
+     * 统计指定题库章节（含子章节）下未删除的试题数量
+     *
+     * @param sectionId 题库章节节点id
+     * @return 试题数量
+     */
+    public int countQuestionsBySectionId(Integer sectionId);
+
+    /**
+     * 统计整个题库未删除的试题数量
+     *
+     * @return 试题数量
+     */
+    public int countAllQuestions();
+
+    /**
      * 随机获取固定数量的试题，用于抽题组卷、动态组卷
      * @param questionType
      * @param questionAmount
@@ -79,4 +109,13 @@ public interface QuestionBaseMapper
      * @return
      */
     List<QuestionBase> selectQuestionBaseListRandom(@Param("questionType") String questionType, @Param("questionAmount") Integer questionAmount, @Param("sectionList") String[] sectionList, @Param("levelList") String[] levelList);
+
+    /**
+     * 统计指定条件下可用试题数量（与 selectQuestionBaseListRandom 同条件，不分页不随机）
+     * @param questionType
+     * @param sectionList
+     * @param levelList
+     * @return
+     */
+    int countQuestionBaseListRandom(@Param("questionType") String questionType, @Param("sectionList") String[] sectionList, @Param("levelList") String[] levelList);
 }

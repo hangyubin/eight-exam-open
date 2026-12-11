@@ -28,7 +28,6 @@
         <commons.io.version>2.11.0</commons.io.version>
         <commons.collections.version>3.2.2</commons.collections.version>
         <poi.version>5.2.2</poi.version>
-        <velocity.version>2.3</velocity.version>
         <jwt.version>0.9.1</jwt.version>
     </properties>
 	
@@ -100,13 +99,6 @@
                 <version>${poi.version}</version>
             </dependency>
 
-            <!-- velocity代码生成使用模板 -->
-            <dependency>
-                <groupId>org.apache.velocity</groupId>
-                <artifactId>velocity-engine-core</artifactId>
-                <version>${velocity.version}</version>
-            </dependency>
-
             <!-- collections工具类 -->
             <dependency>
                 <groupId>commons-collections</groupId>
@@ -133,20 +125,6 @@
                 <groupId>pro.fessional</groupId>
                 <artifactId>kaptcha</artifactId>
                 <version>${kaptcha.version}</version>
-            </dependency>
-
-            <!-- 定时任务-->
-            <dependency>
-                <groupId>com.eight</groupId>
-                <artifactId>eight-quartz</artifactId>
-                <version>${eight.version}</version>
-            </dependency>
-
-            <!-- 代码生成-->
-            <dependency>
-                <groupId>com.eight</groupId>
-                <artifactId>eight-generator</artifactId>
-                <version>${eight.version}</version>
             </dependency>
 
             <!-- 核心模块-->
@@ -184,8 +162,6 @@
         <module>eight-admin</module>
         <module>eight-framework</module>
         <module>eight-system</module>
-        <module>eight-quartz</module>
-        <module>eight-generator</module>
         <module>eight-common</module>
         <module>eight-paper</module>
     </modules>
@@ -196,11 +172,18 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <version>3.1</version>
+                <version>3.8.1</version>
                 <configuration>
                     <source>${java.version}</source>
                     <target>${java.version}</target>
                     <encoding>${project.build.sourceEncoding}</encoding>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>1.18.26</version>
+                        </path>
+                    </annotationProcessorPaths>
                 </configuration>
             </plugin>
         </plugins>

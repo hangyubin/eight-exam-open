@@ -34,9 +34,11 @@
                   </el-row>
                   <el-row>
                     <el-form-item label-width="120px" :key="config.questionType" :label="config.label+'：'"  v-for="config in paperConfigs">
-                      <el-input-number v-model="config.questionAmount"  size="mini" :min="0.0"  placeholder="题数"/>
+                      <el-input-number v-model="config.questionAmount"  size="mini" :min="0.0"  placeholder="题数" style="width:100px"/>
+                      <el-input-number v-model="config.defaultScore" size="mini" :min="0" :precision="1" :step="0.5" placeholder="分值" style="width:90px;margin-left:8px"/>
+                      <span v-if="countMap[config.questionType]!=null" :style="{marginLeft:'8px',fontSize:'12px',color: countMap[config.questionType] < (config.questionAmount||0) ? '#F56C6C' : '#67C23A'}">可用{{countMap[config.questionType]}}题</span>
                       <el-select v-show="showLevel" v-model="config.levelList" size="mini" multiple clearable placeholder="难度" style="width:40%">
-                        <el-option 
+                        <el-option
                           v-for="level in questionLevel"
                           :key="level.dictValue"
                           :label="level.dictLabel"
@@ -46,8 +48,12 @@
                       <treeselect v-show="showRepo" size="small" v-model="config.sectionList" prop="sectionList"  :options="repoOptionsSelect"  :multiple="true" :normalizer="normalizerRepo"  placeholder="请选择题库" />
                     </el-form-item>
                   </el-row>
+                  <el-row style="margin-bottom:10px;font-size:13px">
+                    预计总分：<b style="color:#409EFF">{{previewTotalScore}}</b>分　总题数：{{previewTotalCount}}
+                  </el-row>
                   <el-row>
-                    <el-button type="success" @click="getQuestions">开始组卷</el-button>
+                    <el-button type="warning" plain size="mini" @click="previewCount">查询题量</el-button>
+                    <el-button type="success" size="mini" @click="getQuestions">开始组卷</el-button>
                   </el-row>
                 </div>
               </el-card>
@@ -110,15 +116,8 @@
                         <el-checkbox-group v-model="form.patternList" size="small" >
                           <el-checkbox-button v-for="dict in dict.type.paper_pattern" :label="dict.value" :key="dict.value">{{dict.label}}</el-checkbox-button>
                         </el-checkbox-group>
-                      </el-form-item>
-                    </el-col>
-                  </el-row>
-                  <el-row>
-                    <el-col :span="24">
-                      <el-form-item label="阅卷人" prop="grades">
-                          <el-button :key="index" v-for="(grade,index) in form.gradeUsers" type="primary" plain  size="mini" @click="form.gradeUsers.splice(index,1)">{{grade.userName+'-'+grade.nickName}}<i class="el-icon-delete el-icon--right"></i></el-button>
-                        
-                          <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="questionGradeUsers()">添加</el-button>
+                        <el-input-number v-if="form.patternList && form.patternList.indexOf('3') !== -1" v-model="form.switchLimit" :min="0" :max="99" size="mini" style="margin-left:12px" controls-position="right" />
+                        <span v-if="form.patternList && form.patternList.indexOf('3') !== -1" style="margin-left:6px;font-size:12px;color:#909399">切屏次数上限(0不限)</span>
                       </el-form-item>
                     </el-col>
                   </el-row>
@@ -161,7 +160,7 @@
 
     <el-dialog title="选择试题" :visible.sync="openQuestion" width="80%" append-to-body>
       <el-col :span="20" :xs="24">
-        <el-form :model="queryQuestionParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
+        <el-form :model="queryQuestionParams" ref="queryQuestionForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
           <el-form-item label="标题" prop="title">
             <el-input
               v-model="queryQuestionParams.title"
@@ -179,6 +178,16 @@
                 :value="dict.value"
               ></el-option>
             </el-select>
+          </el-form-item>
+          <el-form-item label="章节" prop="sectionId">
+            <treeselect
+              v-model="queryQuestionParams.sectionId"
+              :options="repoOptionsSelect"
+              :normalizer="normalizerRepo"
+              :show-count="true"
+              placeholder="请选择题库章节"
+              style="width: 240px"
+            />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuestionQuery">搜索</el-button>
@@ -250,7 +259,7 @@
 </template>
 
 <script>
-import { listPaper, getPaper, delPaper, createPaper, updatePaper, editPaper,getQuestions } from "@/api/paper/paper";
+import { getPaper, createPaper, updatePaper, getQuestions, countQuestions } from "@/api/paper/paper";
 import { listQuestion, getQuestion } from "@/api/paper/question";
 import { listRepo } from "@/api/paper/repo";
 import {  allocatedUserList } from "@/api/system/role";
@@ -313,6 +322,8 @@ export default {
       //当前组index
       groupIndex: 0,
       paperConfigs: [],
+      // 题量预览：questionType -> 可用题量
+      countMap: {},
       // 查询参数
       queryParams: {
         pageNum: 1,
@@ -322,7 +333,7 @@ export default {
         paperName: null,
         beginTime: null,
         endTime: null,
-        duration: null,
+        duration: 60,
         paperScore: null,
         status: null,
         paperType: null,
@@ -358,6 +369,9 @@ export default {
         paperType: [
           { required: true, message: "试卷类型不能为空", trigger: "blur" }
         ],
+        duration: [
+          { required: true, message: "考试时长不能为空", trigger: "blur" }
+        ],
       }
     };
   },
@@ -375,9 +389,29 @@ export default {
         paperConfig.questionType = dict.dictValue;
         paperConfig.label = dict.dictLabel;
         paperConfig.levels = "";
+        paperConfig.questionAmount = 0;
+        paperConfig.defaultScore = 0;
         this.paperConfigs.push(paperConfig);
       });
     })
+  },
+  computed: {
+    // 预计总分 = Σ(各题型数量 × 小题分值)
+    previewTotalScore() {
+      let total = 0;
+      this.paperConfigs.forEach(c => {
+        total += (c.questionAmount || 0) * (c.defaultScore || 0);
+      });
+      return total;
+    },
+    // 总题数
+    previewTotalCount() {
+      let total = 0;
+      this.paperConfigs.forEach(c => {
+        total += (c.questionAmount || 0);
+      });
+      return total;
+    }
   },
   methods: {
     getQuestionList() {
@@ -437,7 +471,7 @@ export default {
         paperName: null,
         beginTime: null,
         endTime: null,
-        duration: null,
+        duration: 60,
         paperScore: null,
         status: null,
         paperType: null,
@@ -449,6 +483,7 @@ export default {
         updateBy: null,
         updateTime: null,
         patternList: [],
+        switchLimit: 0,
       };
       this.resetForm("form");
     },
@@ -520,9 +555,10 @@ export default {
           this.form.depts.split(",").forEach(dept=>{this.form.deptList.push(dept)});
         }
         if(!this.form.groups){
-          this.form.groups=[{ groupName:'2'}];
+          this.form.groups=[{ groupName:'2', questions:[] }];
         }
-        if(!this.form.grades){
+        // 阅卷人列表兜底初始化，提交时按此字段拼接，缺失会抛空指针
+        if(!this.form.gradeUsers){
           this.form.gradeUsers = [];
         }
         if(this.form.beginTime){
@@ -553,6 +589,9 @@ export default {
       this.form.paperScore = score;
     },
     changeQuestionScore(){
+      this.changeDefaultScore(-1);
+    },
+    changePaperScore(){
       this.changeDefaultScore(-1);
     },
     changeComposeStrategy(){
@@ -601,15 +640,19 @@ export default {
           this.form.beginTime = this.parseTime(this.paperTime[0]);
           this.form.endTime = this.parseTime(this.paperTime[1]);
           this.initPattern();
+          // 抽题组卷类型码为 1（ComposeTypeEnum.Random），不传会落库成默认值 0（动态组卷）
+          this.form.composeType = '1';
           if (this.form.id != null) {
             updatePaper(this.form).then(response => {
               this.$modal.msgSuccess("修改成功");
-              this.open = false;
+              // 关闭当前组卷页签并回到试卷列表并刷新
+              this.$tab.closeOpenPage({ path: '/paper/paper', query: { t: Date.now() } });
             });
           } else {
             createPaper(this.form).then(response => {
               this.$modal.msgSuccess("新增成功");
-              this.open = false;
+              // 关闭当前组卷页签并回到试卷列表并刷新
+              this.$tab.closeOpenPage({ path: '/paper/paper', query: { t: Date.now() } });
             });
           }
         }
@@ -625,22 +668,6 @@ export default {
         patterns=patterns.substring(0,patterns.length-1);
       }
       this.form.patterns = patterns;
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id || this.ids;
-      this.$modal.confirm('是否确认删除考试试卷编号为"' + ids + '"的数据项？').then(function() {
-        return delPaper(ids);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
-    },
-    /** 导出按钮操作 */
-    handleExport() {
-      this.download('paper/paper/export', {
-        ...this.queryParams
-      }, `paper_${new Date().getTime()}.xlsx`)
     },
     /** 转换部门数据结构 */
     normalizer(node) {
@@ -681,6 +708,22 @@ export default {
         this.form.groups = response.data.groups;
       });
     },
+    /** 预览各题型可用题量 */
+    previewCount() {
+      this.form.configs = this.paperConfigs;
+      let hasInput = this.paperConfigs.some(c => c.questionAmount > 0);
+      if (!hasInput) {
+        this.$modal.msgWarning("请先填写各题型题数");
+        return;
+      }
+      countQuestions(this.form).then(response => {
+        let map = {};
+        (response.data || []).forEach(item => {
+          map[item.questionType] = item.available;
+        });
+        this.countMap = map;
+      });
+    },
     groupRemove(index){
       this.form.groups.splice(index,1)
     },
@@ -695,6 +738,7 @@ export default {
     },
     questionRemove(questions,index){
       questions.splice(index,1)
+      this.changePaperScore();
     },
     /** 添加或删除试题 */
     paperEditQuestion(row,selected) {
@@ -720,9 +764,11 @@ export default {
           }
           groups.forEach((group,index)=>{
             if(index==this.groupIndex){
+              quesion.score = group.defaultScore || 0;
               group.questions.push(quesion)
             }
-          })  
+          })
+          this.changePaperScore();
         });
       }else{
         groups.forEach(group=>{
@@ -731,7 +777,8 @@ export default {
               group.questions.splice(index,1);
             }
           });
-        });  
+        });
+        this.changePaperScore();  
       }
     },     
   }

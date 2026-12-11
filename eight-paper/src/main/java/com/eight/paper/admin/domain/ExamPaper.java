@@ -65,8 +65,7 @@ public class ExamPaper extends BaseEntity
     @Excel(name = "组卷类型，0:动态;1:随机;2:手动")
     private String composeType;
 
-    /** 阅卷人id，sys_user.id,id集合 */
-    @Excel(name = "阅卷人id")
+    /** 评分人id，sys_user.id,id集合（历史字段，阅卷模块已移除，仅保留存量数据） */
     private String grades;
 
     /** 章节id集合，question_repo.id,抽题组卷、随机组卷类型试卷使用 */
@@ -77,6 +76,22 @@ public class ExamPaper extends BaseEntity
 
     /** 支持模式：防作弊、人脸识别、定时抓拍、考题乱序、结束自动提交（考试时间结束）、提交显示分数 */
     private String patterns;
+
+    /** 切屏次数上限(0不限,>0超限强制交卷) */
+    private Integer switchLimit;
+
+    /** 审核状态 0:待审核 1:审核通过 2:审核驳回（审核通过后才允许发布） */
+    private String auditStatus;
+
+    /** 审核人 */
+    private String auditBy;
+
+    /** 审核时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    private Date auditTime;
+
+    /** 审核意见（驳回原因） */
+    private String auditRemark;
 
     /** 删除标示，1：已删除 */
     private Integer delFlag;

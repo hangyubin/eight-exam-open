@@ -1,10 +1,211 @@
 // cover some element-ui styles
 
+// 按钮统一圆角和 hover 反馈
+.el-button {
+  border-radius: 6px;
+  transition: all .2s;
+
+  // ===== 实心按钮 =====
+  &.el-button--primary {
+    background-color: #30B08F;
+    border-color: #30B08F;
+    color: #fff;
+
+    &:hover, &:focus {
+      background-color: #2a9a7c;
+      border-color: #2a9a7c;
+      color: #fff;
+    }
+
+    // plain 变体：透明底 + 主题绿文字/边框
+    &.is-plain {
+      background-color: #fff;
+      border-color: #30B08F;
+      color: #1a6b54;
+
+      &:hover, &:focus {
+        background-color: #e8f5f0;
+        border-color: #30B08F;
+        color: #1a6b54;
+      }
+    }
+  }
+
+  &.el-button--success {
+    background-color: #30B08F;
+    border-color: #30B08F;
+    color: #fff;
+
+    &.is-plain {
+      background-color: #fff;
+      border-color: #30B08F;
+      color: #1a6b54;
+
+      &:hover, &:focus {
+        background-color: #e8f5f0;
+        border-color: #30B08F;
+        color: #1a6b54;
+      }
+    }
+  }
+
+  // ===== 次要按钮：warning / danger / info =====
+  &.el-button--warning {
+    color: #cf7e1c;
+    border-color: #ebb563;
+    background-color: #fdf6ec;
+
+    &:hover, &:focus {
+      color: #fff;
+      background-color: #ebb563;
+      border-color: #ebb563;
+    }
+
+    &.is-plain {
+      color: #cf7e1c;
+      border-color: #ebb563;
+      background-color: #fff;
+
+      &:hover, &:focus {
+        color: #fff;
+        background-color: #ebb563;
+      }
+    }
+  }
+
+  &.el-button--danger {
+    color: #f56c6c;
+    border-color: #f56c6c;
+
+    &.is-plain {
+      color: #f56c6c;
+      border-color: #f56c6c;
+      background-color: #fff;
+    }
+  }
+
+  &.el-button--info {
+    color: #606266;
+
+    &.is-plain {
+      color: #606266;
+      background-color: #fff;
+    }
+  }
+}
+
+// 输入框 focus 状态
+.el-input__inner,
+.el-textarea__inner {
+  border-radius: 6px;
+  transition: border-color .2s, box-shadow .2s;
+
+  &:focus {
+    border-color: #30B08F;
+    box-shadow: 0 0 0 2px rgba(48, 176, 143, 0.1);
+  }
+}
+
+// 选择框 focus
+.el-select .el-input.is-focus .el-input__inner {
+  border-color: #30B08F;
+  box-shadow: 0 0 0 2px rgba(48, 176, 143, 0.1);
+}
+
+// 对话框
+.el-dialog {
+  border-radius: 12px;
+  overflow: hidden;
+
+  .el-dialog__header {
+    padding: 18px 22px 14px;
+    border-bottom: 1px solid #eef2f0;
+    margin-right: 0;
+  }
+
+  .el-dialog__title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1a6b54;
+  }
+
+  .el-dialog__body {
+    padding: 20px 22px;
+  }
+
+  .el-dialog__footer {
+    padding: 14px 22px 20px;
+    border-top: 1px solid #f5faf8;
+  }
+}
+
+// 标签
+.el-tag {
+  border-radius: 4px;
+  padding: 0 8px;
+}
+
+// 分页
+.el-pagination {
+  padding: 10px 0;
+  font-weight: 400;
+  color: #6b7a72;
+
+  .btn-prev,
+  .btn-next {
+    border-radius: 6px;
+    background: #fff;
+    border: 1px solid #e2efe9;
+    color: #4a5550;
+    transition: all .2s;
+
+    &:hover:not(:disabled) {
+      color: #1a6b54;
+      border-color: #d6ede2;
+      background: #f5faf8;
+    }
+  }
+
+  .el-pager li {
+    border-radius: 6px;
+    margin: 0 2px;
+    font-weight: 500;
+    color: #4a5550;
+    transition: all .2s;
+
+    &:hover {
+      color: #1a6b54;
+      background: #f0f9f5;
+    }
+
+    &.active {
+      background-color: #30B08F;
+      color: #fff;
+      box-shadow: 0 2px 8px rgba(48, 176, 143, 0.3);
+    }
+  }
+
+  .el-pagination__total,
+  .el-pagination__jump {
+    color: #6b7a72;
+  }
+
+  .el-pagination__sizes .el-input .el-input__inner {
+    border-radius: 6px;
+
+    &:focus {
+      border-color: #30B08F;
+    }
+  }
+}
+
+// 面包屑
 .el-breadcrumb__inner,
 .el-breadcrumb__inner a {
   font-weight: 400 !important;
 }
 
+// 上传
 .el-upload {
   input[type="file"] {
     display: none !important;
@@ -89,4 +290,24 @@
   > .el-submenu__title
   .el-submenu__icon-arrow {
   display: none;
+}
+
+// 滚动条美化
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f5faf8;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #c8e6d9;
+  border-radius: 4px;
+
+  &:hover {
+    background: #9fd4bf;
+  }
 }

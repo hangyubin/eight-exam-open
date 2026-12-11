@@ -16,6 +16,9 @@ public class SysUserOnline
     /** 用户名称 */
     private String userName;
 
+    /** 用户昵称 */
+    private String nickName;
+
     /** 登录IP地址 */
     private String ipaddr;
 
@@ -59,6 +62,16 @@ public class SysUserOnline
     public void setUserName(String userName)
     {
         this.userName = userName;
+    }
+
+    public String getNickName()
+    {
+        return nickName;
+    }
+
+    public void setNickName(String nickName)
+    {
+        this.nickName = nickName;
     }
 
     public String getIpaddr()

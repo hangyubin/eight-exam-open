@@ -31,6 +31,9 @@ public class QuestionChoice {
     @ApiModelProperty("正确标志")
     private Integer correct;
 
+    @ApiModelProperty("是否多选小题（A3/A4单选题型中混入的多选小题；仅表示单/多选，不泄露正确选项个数）")
+    private Boolean multi;
+
     @ApiModelProperty("选项")
     private List<QuestionOption> options;
 }

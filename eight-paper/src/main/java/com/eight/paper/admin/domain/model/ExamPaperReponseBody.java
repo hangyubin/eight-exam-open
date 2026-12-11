@@ -18,4 +18,6 @@ public class ExamPaperReponseBody extends ExamPaper
     List<ExamPaperConfig> configs;
     List<ExamPaperGroupReponse> groups;
     List<UserInfo> gradeUsers;
+    /** 答卷明细：该考生的总得分 */
+    private java.math.BigDecimal totalScore;
 }

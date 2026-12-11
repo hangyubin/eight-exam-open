@@ -75,12 +75,12 @@ public interface ExamPaperMapper
     List<ExamPaperBody> selectExamineePaperList(ExamPaper examPaper);
 
     /**
-     * 查询单个阅卷老师试卷列表
+     * 考试管理：全部试卷列表（含考生数/已交卷/平均分/最高分/及格数统计，不分部门）
      *
      * @param examPaper 考试试卷
-     * @return 考试试卷集合
+     * @return 统计结果集合
      */
-    List<ExamPaper> selectMarkPaperList(ExamPaper examPaper);
+    List<java.util.Map<String, Object>> selectPaperManageList(ExamPaper examPaper);
 
     /**
      * 批量新增考试关联部门

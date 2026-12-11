@@ -5,6 +5,7 @@ import com.eight.common.constant.UserConstants;
 import com.eight.common.core.controller.BaseController;
 import com.eight.common.core.domain.AjaxResult;
 import com.eight.common.enums.BusinessType;
+import com.eight.common.utils.SecurityUtils;
 import com.eight.common.utils.StringUtils;
 import com.eight.common.core.domain.entity.QuestionRepo;
 import com.eight.paper.admin.service.IQuestionRepoService;
@@ -66,7 +67,7 @@ public class QuestionRepoController extends BaseController
         {
             return error("新增题库章节'" + questionRepo.getRepoName() + "'失败，名称已存在");
         }
-        questionRepo.setCreateBy("1");
+        questionRepo.setCreateBy(SecurityUtils.getUsername());
         return toAjax(questionRepoService.insertQuestionRepo(questionRepo));
     }
 

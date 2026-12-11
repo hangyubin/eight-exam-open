@@ -46,6 +46,14 @@ public class QuestionBase
     @JSONField(serialize = false)
     private Integer sectionId;
 
+    /** 题库根节点名称（列表/详情展示用） */
+    @ApiModelProperty("题库名称")
+    private String repoName;
+
+    /** 章节名称（列表/详情展示用） */
+    @ApiModelProperty("章节名称")
+    private String sectionName;
+
     /** 难度，1:简单;2:适中;3:困难 */
     @ApiModelProperty("难度，1:简单;2:适中;3:困难")
     @JSONField(serialize = false)

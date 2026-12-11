@@ -87,7 +87,10 @@ export default {
     },
     isFirstView() {
       try {
-        return this.selectedTag.fullPath === '/index' || this.selectedTag.fullPath === this.visitedViews[1].fullPath
+        // 固定标签：/system/home（系统概况）或路由里 affix=true 的任一标签
+        if (!this.visitedViews || this.visitedViews.length <= 1) return true
+        const first = this.visitedViews[0]
+        return first && first.meta && first.meta.affix === true
       } catch (err) {
         return false
       }
@@ -200,14 +203,9 @@ export default {
       if (latestView) {
         this.$router.push(latestView.fullPath)
       } else {
-        // now the default is to redirect to the home page if there is no tags-view,
-        // you can adjust it according to your needs.
-        if (view.name === 'Dashboard') {
-          // to reload home page
-          this.$router.replace({ path: '/redirect' + view.fullPath })
-        } else {
-          this.$router.push('/')
-        }
+        // 所有动态标签都关了，回到首页（固定标签 /system/home；若当前角色没有该菜单，
+        // 路由守卫会把 '/' 改投到该角色第一个可访问菜单）
+        this.$router.push('/')
       }
     },
     openMenu(tag, e) {

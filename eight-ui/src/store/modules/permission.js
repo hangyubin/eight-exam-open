@@ -38,6 +38,10 @@ const permission = {
           const rdata = JSON.parse(JSON.stringify(res.data))
           const sidebarRoutes = filterAsyncRouter(sdata)
           const rewriteRoutes = filterAsyncRouter(rdata, false, true)
+          // 后端菜单路由 name 由 path 首字母大写推导，不同父路径下同名 path（如 /exam/list 与 /mark/list）
+          // 会生成重复 name 并触发 vue-router 告警，此处统一保证 name 全局唯一
+          ensureUniqueRouteNames(rewriteRoutes)
+          ensureUniqueRouteNames(sidebarRoutes)
           const asyncRoutes = filterDynamicRoutes(dynamicRoutes);
           rewriteRoutes.push({ path: '*', redirect: '/404', hidden: true })
           router.addRoutes(asyncRoutes);
@@ -102,6 +106,33 @@ function filterChildren(childrenMap, lastRouter = false) {
     children = children.concat(el)
   })
   return children
+}
+
+// 保证路由 name 全局唯一：若与已注册 name 冲突，则用父级路径作前缀生成新 name（如 /mark/list -> MarkList）
+function ensureUniqueRouteNames(routes, used = new Set(), parentPath = '') {
+  routes.forEach(route => {
+    const fullPath = route.path
+      ? (route.path.charAt(0) === '/' ? route.path : parentPath + '/' + route.path)
+      : parentPath
+    if (route.name) {
+      let name = route.name
+      if (used.has(name)) {
+        const prefix = parentPath.split('/').filter(Boolean)
+          .map(s => s.charAt(0).toUpperCase() + s.slice(1)).join('')
+        let candidate = prefix + name
+        let i = 1
+        while (used.has(candidate)) {
+          candidate = prefix + name + (++i)
+        }
+        name = candidate
+        route.name = name
+      }
+      used.add(name)
+    }
+    if (route.children && route.children.length) {
+      ensureUniqueRouteNames(route.children, used, fullPath)
+    }
+  })
 }
 
 // 动态路由遍历，验证是否具备权限

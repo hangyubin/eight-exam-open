@@ -1,7 +1,7 @@
 <template>
-  <el-row :gutter="40" class="panel-group">
+  <el-row :gutter="16" class="panel-group">
     <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-      <div class="card-panel" @click="handleSetLineChartData('newVisitis')">
+      <div class="card-panel" @click="goTo('/system/user', 'system:user:list')">
         <div class="card-panel-icon-wrapper icon-people">
           <svg-icon icon-class="peoples" class-name="card-panel-icon" />
         </div>
@@ -9,12 +9,12 @@
           <div class="card-panel-text">
             考生
           </div>
-          <count-to :start-val="0" :end-val="2400" :duration="2600" class="card-panel-num" />
+          <count-to :start-val="0" :end-val="stats.examinees" :duration="2600" class="card-panel-num" />
         </div>
       </div>
     </el-col>
     <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-      <div class="card-panel" @click="handleSetLineChartData('messages')">
+      <div class="card-panel" @click="goTo('/paper/paper', 'paper:paper:list')">
         <div class="card-panel-icon-wrapper icon-message">
           <svg-icon icon-class="documentation" class-name="card-panel-icon" />
         </div>
@@ -22,12 +22,12 @@
           <div class="card-panel-text">
             试卷
           </div>
-          <count-to :start-val="0" :end-val="1280" :duration="3000" class="card-panel-num" />
+          <count-to :start-val="0" :end-val="stats.papers" :duration="3000" class="card-panel-num" />
         </div>
       </div>
     </el-col>
     <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-      <div class="card-panel" @click="handleSetLineChartData('purchases')">
+      <div class="card-panel" @click="goTo('/paper/repo', 'paper:repo:list')">
         <div class="card-panel-icon-wrapper icon-money">
           <svg-icon icon-class="tree-table" class-name="card-panel-icon" />
         </div>
@@ -35,12 +35,12 @@
           <div class="card-panel-text">
             题库
           </div>
-          <count-to :start-val="0" :end-val="208" :duration="3200" class="card-panel-num" />
+          <count-to :start-val="0" :end-val="stats.repos" :duration="3200" class="card-panel-num" />
         </div>
       </div>
     </el-col>
     <el-col :xs="12" :sm="12" :lg="6" class="card-panel-col">
-      <div class="card-panel" @click="handleSetLineChartData('shoppings')">
+      <div class="card-panel" @click="goTo('/paper/question', 'paper:question:list')">
         <div class="card-panel-icon-wrapper icon-shopping">
           <svg-icon icon-class="list" class-name="card-panel-icon" />
         </div>
@@ -48,7 +48,7 @@
           <div class="card-panel-text">
             试题
           </div>
-          <count-to :start-val="0" :end-val="13600" :duration="3600" class="card-panel-num" />
+          <count-to :start-val="0" :end-val="stats.questions" :duration="3600" class="card-panel-num" />
         </div>
       </div>
     </el-col>
@@ -62,9 +62,18 @@ export default {
   components: {
     CountTo
   },
+  props: {
+    stats: {
+      type: Object,
+      default: () => ({ examinees: 0, papers: 0, repos: 0, questions: 0 })
+    }
+  },
   methods: {
-    handleSetLineChartData(type) {
-      this.$emit('handleSetLineChartData', type)
+    /* 统计卡片作为快捷入口：有对应菜单权限才跳转，无权限（如考生角色）不响应 */
+    goTo(path, perm) {
+      if (this.$auth.hasPermi(perm)) {
+        this.$router.push(path)
+      }
     }
   }
 }
@@ -72,89 +81,78 @@ export default {
 
 <style lang="scss" scoped>
 .panel-group {
-  margin-top: 18px;
+  margin-top: 4px;
+  margin-bottom: 16px;
 
   .card-panel-col {
-    margin-bottom: 32px;
+    margin-bottom: 16px;
   }
 
   .card-panel {
     height: 108px;
-    cursor: pointer;
     font-size: 12px;
     position: relative;
     overflow: hidden;
     color: #666;
     background: #fff;
-    box-shadow: 4px 4px 40px rgba(0, 0, 0, .05);
-    border-color: rgba(0, 0, 0, .05);
+    border-radius: 10px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, .06);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    transition: transform .25s ease, box-shadow .25s ease;
 
     &:hover {
-      .card-panel-icon-wrapper {
-        color: #fff;
-      }
-
-      .icon-people {
-        background: #40c9c6;
-      }
-
-      .icon-message {
-        background: #36a3f7;
-      }
-
-      .icon-money {
-        background: #f4516c;
-      }
-
-      .icon-shopping {
-        background: #34bfa3
-      }
+      transform: translateY(-4px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, .1);
     }
 
-    .icon-people {
-      color: #40c9c6;
-    }
-
-    .icon-message {
-      color: #36a3f7;
-    }
-
-    .icon-money {
-      color: #f4516c;
-    }
-
-    .icon-shopping {
-      color: #34bfa3
+    &:active {
+      transform: translateY(-1px);
     }
 
     .card-panel-icon-wrapper {
-      float: left;
-      margin: 14px 0 0 14px;
-      padding: 16px;
-      transition: all 0.38s ease-out;
-      border-radius: 6px;
+      flex-shrink: 0;
+      width: 56px;
+      height: 56px;
+      margin: 0 18px 0 22px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      transition: transform .25s ease;
     }
 
+    .card-panel:hover .card-panel-icon-wrapper {
+      transform: scale(1.06);
+    }
+
+    .icon-people { background: linear-gradient(135deg, #36d1dc, #5b86e5); }
+    .icon-message { background: linear-gradient(135deg, #36a3f7, #6c92f4); }
+    .icon-money { background: linear-gradient(135deg, #f4516c, #f9806b); }
+    .icon-shopping { background: linear-gradient(135deg, #34bfa3, #7ad3a0); }
+
     .card-panel-icon {
-      float: left;
-      font-size: 48px;
+      font-size: 26px;
     }
 
     .card-panel-description {
-      float: right;
+      flex: 1;
+      min-width: 0;
       font-weight: bold;
-      margin: 26px;
-      margin-left: 0px;
+      margin-right: 18px;
 
       .card-panel-text {
         line-height: 18px;
         color: rgba(0, 0, 0, 0.45);
-        font-size: 16px;
-        margin-bottom: 12px;
+        font-size: 14px;
+        margin-bottom: 10px;
       }
 
       .card-panel-num {
-        font-size: 20px;
+        font-size: 26px;
+        color: #303133;
       }
     }
   }
@@ -165,16 +163,21 @@ export default {
     display: none;
   }
 
-  .card-panel-icon-wrapper {
-    float: none !important;
-    width: 100%;
-    height: 100%;
-    margin: 0 !important;
+  .card-panel {
+    justify-content: center;
 
-    .svg-icon {
-      display: block;
-      margin: 14px auto !important;
-      float: none !important;
+    .card-panel-icon-wrapper {
+      width: 100% !important;
+      height: 100% !important;
+      margin: 0 !important;
+      border-radius: 10px;
+
+      .card-panel-icon {
+        display: block;
+        margin: 0 auto;
+        float: none !important;
+        font-size: 40px;
+      }
     }
   }
 }

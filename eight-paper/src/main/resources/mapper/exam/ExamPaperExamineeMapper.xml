@@ -13,6 +13,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="nickName"    column="nick_name"    />
         <result property="deptName"    column="dept_name"    />
         <result property="status"    column="status"    />
+        <result property="switchCount"    column="switch_count"    />
+        <result property="switchDuration"    column="switch_duration"    />
+        <result property="forceSubmit"    column="force_submit"    />
         <result property="submitTime"    column="submit_time"    />
         <result property="gradeId"    column="grade_id"    />
         <result property="gradeName"    column="gradeName"    />
@@ -21,56 +24,85 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="totalScore"    column="total_score"    />
         <result property="comment"    column="comment"    />
         <result property="createTime"    column="create_time"    />
+        <result property="paperScore"    column="paper_score"    />
+        <result property="paperType"    column="paper_type"    />
+        <result property="endTime"    column="end_time"    />
+        <result property="passLine"    column="pass_line"    />
     </resultMap>
 
     <sql id="selectExamPaperExamineeVo">
-        select id, paper_id, user_id, status, submit_time, grade_id, grade_time, question_order, total_score, comment, create_time from exam_paper_examinee a,sys_user b
+        select id, paper_id, user_id, status, switch_count, force_submit, submit_time, grade_id, grade_time, question_order, total_score, comment, create_time from exam_paper_examinee a,sys_user b
     </sql>
 
     <select id="selectExamPaperExamineeList" parameterType="ExamPaperExaminee" resultMap="ExamPaperExamineeResult">
-        select a.id, paper_id,paper_name, a.user_id, a.status, submit_time, grade_id, grade_time, question_order, total_score, comment, a.create_time,b.user_name,b.nick_name,d.dept_name,(select nick_name from sys_user c where a.user_id=c.user_id ) gradeName
-        from exam_paper_examinee a,sys_user b,exam_paper c,sys_dept d
+        select a.id, a.paper_id, c.paper_name, a.user_id, a.status, a.switch_count, a.force_submit,
+               a.submit_time, a.grade_id, a.grade_time, a.question_order, a.total_score, a.comment, a.create_time,
+               b.user_name, b.nick_name, d.dept_name,
+               (select nick_name from sys_user g where a.grade_id = g.user_id) gradeName
+        from exam_paper_examinee a
+        left join sys_user b on a.user_id = b.user_id
+        left join exam_paper c on a.paper_id = c.id
+        left join sys_dept d on b.dept_id = d.dept_id
         <where>
-             a.user_id=b.user_id and a.paper_id=c.id and a.status in ('1','2') and b.dept_id=d.dept_id
-            <if test="paperId != null "> and paper_id = #{paperId}</if>
+             a.status in ('1','2')
+            <if test="paperId != null "> and a.paper_id = #{paperId}</if>
             <if test="userId != null "> and a.user_id = #{userId}</if>
-            <if test="status != null  and status != ''"> and status = #{status}</if>
-            <if test="submitTime != null "> and submit_time = #{submitTime}</if>
-            <if test="gradeId != null "> and grade_id = #{gradeId}</if>
-            <if test="gradeTime != null "> and grade_time = #{gradeTime}</if>
-            <if test="questionOrder != null  and questionOrder != ''"> and question_order = #{questionOrder}</if>
-            <if test="totalScore != null "> and total_score = #{totalScore}</if>
-            <if test="comment != null  and comment != ''"> and comment = #{comment}</if>
+            <if test="status != null  and status != ''"> and a.status = #{status}</if>
+            <if test="submitTime != null "> and a.submit_time = #{submitTime}</if>
+            <if test="gradeId != null "> and a.grade_id = #{gradeId}</if>
+            <if test="gradeTime != null "> and a.grade_time = #{gradeTime}</if>
+            <if test="questionOrder != null  and questionOrder != ''"> and a.question_order = #{questionOrder}</if>
+            <if test="totalScore != null "> and a.total_score = #{totalScore}</if>
+            <if test="comment != null  and comment != ''"> and a.comment = #{comment}</if>
         </where>
     </select>
 
     <select id="selectExamPaperExamineeRecord"  resultMap="ExamPaperExamineeResult">
-        select a.id, paper_id,paper_name, a.user_id, a.status, submit_time, grade_id, grade_time, question_order, total_score, comment, a.create_time,b.nick_name userName,(select nick_name from sys_user c where a.user_id=c.user_id ) gradeName
-        from exam_paper_examinee a,sys_user b,exam_paper c
+        select a.id, a.paper_id, c.paper_name, a.user_id, a.status, a.switch_count, a.force_submit,
+               a.submit_time, a.grade_id, a.grade_time, a.question_order, a.total_score, a.comment, a.create_time,
+               b.user_name, b.nick_name, d.dept_name,
+               c.paper_score paper_score, c.paper_type paper_type, c.end_time end_time,
+               case when ifnull(c.paper_score, 0) > 0 then round(c.paper_score * 0.6, 1) else 0 end pass_line,
+               (select nick_name from sys_user g where a.grade_id = g.user_id) gradeName
+        from exam_paper_examinee a
+        left join sys_user b on a.user_id = b.user_id
+        left join exam_paper c on a.paper_id = c.id
+        left join sys_dept d on b.dept_id = d.dept_id
         <where>
-            a.user_id=b.user_id and a.paper_id=c.id and a.status='2' and a.user_id = #{userId}
-            <if test="paperId != null "> and paper_id = #{paperId}</if>
-            <if test="paperName != null "> and paper_name = #{paperName}</if>
+            a.status in ('1','2')
+            <if test="userId != null"> and a.user_id = #{userId}</if>
+            <if test="paperId != null and paperId != ''"> and a.paper_id = #{paperId}</if>
+            <if test="paperName != null and paperName != ''"> and c.paper_name like concat('%', #{paperName}, '%')</if>
         </where>
         order by a.id desc
     </select>
+    <!-- 监考：某试卷全部考生答卷状态，含未交卷考生，便于监考老师强制收卷/退回重答 -->
+    <select id="selectExamineeMonitorList" resultMap="ExamPaperExamineeResult">
+        select a.id, a.paper_id, c.paper_name, a.user_id, a.status, a.switch_count, a.switch_duration, a.force_submit,
+               a.submit_time, a.grade_id, a.grade_time, a.total_score, a.comment, a.create_time,
+               b.user_name, b.nick_name, d.dept_name
+        from exam_paper_examinee a
+        left join sys_user b on a.user_id = b.user_id
+        left join exam_paper c on a.paper_id = c.id
+        left join sys_dept d on b.dept_id = d.dept_id
+        where a.paper_id = #{paperId}
+        order by a.status, a.id
+    </select>
+
     <select id="selectExamineeQuestionTypes" resultType="java.lang.Integer">
         select distinct b.question_type from exam_paper_question a,question_base b,question_version c
         where a.version_id=c.id and b.id=c.base_id and a.paper_id = #{id}
         union
         select distinct a.question_type from exam_paper_config a where a.paper_id = #{id}
     </select>
-    <select id="selectExamPaperExamineeMarkQueue" resultType="com.eight.paper.admin.domain.model.ExamineeMarkQueue">
-        select id,user_id from exam_paper_examinee t where t.paper_id=#{paperId} and status ='1'
-    </select>
-
-
     <insert id="insertExamPaperExaminee" parameterType="ExamPaperExaminee" useGeneratedKeys="true" keyProperty="id">
         insert into exam_paper_examinee
         <trim prefix="(" suffix=")" suffixOverrides=",">
             <if test="paperId != null">paper_id,</if>
             <if test="userId != null">user_id,</if>
             <if test="status != null">status,</if>
+            <if test="switchCount != null">switch_count,</if>
+            <if test="forceSubmit != null">force_submit,</if>
             <if test="submitTime != null">submit_time,</if>
             <if test="gradeId != null">grade_id,</if>
             <if test="gradeTime != null">grade_time,</if>
@@ -83,6 +115,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="paperId != null">#{paperId},</if>
             <if test="userId != null">#{userId},</if>
             <if test="status != null">#{status},</if>
+            <if test="switchCount != null">#{switchCount},</if>
+            <if test="forceSubmit != null">#{forceSubmit},</if>
             <if test="submitTime != null">#{submitTime},</if>
             <if test="gradeId != null">#{gradeId},</if>
             <if test="gradeTime != null">#{gradeTime},</if>
@@ -99,6 +133,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="paperId != null">paper_id = #{paperId},</if>
             <if test="userId != null">user_id = #{userId},</if>
             <if test="status != null">status = #{status},</if>
+            <if test="switchCount != null">switch_count = #{switchCount},</if>
+            <if test="switchDuration != null">switch_duration = #{switchDuration},</if>
+            <if test="forceSubmit != null">force_submit = #{forceSubmit},</if>
             <if test="submitTime != null">submit_time = #{submitTime},</if>
             <if test="gradeId != null">grade_id = #{gradeId},</if>
             <if test="gradeTime != null">grade_time = #{gradeTime},</if>
@@ -109,5 +146,218 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         </trim>
         where id = #{id}
     </update>
+
+    <!-- 按试卷+考生查询单条答卷(不限状态) -->
+    <select id="selectExamPaperExamineeByPaperUser" resultMap="ExamPaperExamineeResult">
+        select a.id, paper_id,paper_name, a.user_id, a.status, switch_count, switch_duration, force_submit, submit_time, grade_id, grade_time, question_order, total_score, comment, a.create_time
+        from exam_paper_examinee a,exam_paper c
+        where a.paper_id=c.id and a.paper_id = #{paperId} and a.user_id = #{userId}
+    </select>
+
+    <!-- 切屏次数+1，并累加本次切屏时长（秒） -->
+    <update id="incrementSwitchCount">
+        update exam_paper_examinee
+        set switch_count = switch_count + 1,
+            switch_duration = ifnull(switch_duration, 0) + ifnull(#{duration}, 0)
+        where paper_id = #{paperId} and user_id = #{userId}
+    </update>
+
+    <!-- 退回重答：清空答卷、重置状态；create_time 由应用层传入（与进入考试写入时间同一时钟），
+         保证任务试卷按重新进入的时刻计时，且不受数据库时区影响 -->
+    <update id="rollbackExaminee">
+        update exam_paper_examinee
+        set status='0', switch_count=0, switch_duration=0, force_submit='2', submit_time=null, grade_id=null, grade_time=null, total_score=null, comment=null, create_time=#{createTime}
+        where id = #{examineeId}
+    </update>
+
+    <!-- 首页看板：考试选择器选项（答卷表驱动，历史试卷兜底） -->
+    <select id="selectDashboardPapers" resultType="java.util.HashMap">
+        select e.paper_id paperId,
+               ifnull(p.paper_name, concat('历史试卷#', e.paper_id)) paperName,
+               ifnull(p.paper_score, 0) paperScore,
+               p.status paperStatus,
+               p.begin_time beginTime,
+               (select max(e2.submit_time) from exam_paper_examinee e2 where e2.paper_id = e.paper_id) lastSubmitTime,
+               sum(e.status = '2') submitCount
+        from exam_paper_examinee e
+        left join exam_paper p on e.paper_id = p.id
+        group by e.paper_id, p.paper_name, p.paper_score, p.status, p.begin_time
+        order by lastSubmitTime desc, e.paper_id desc
+    </select>
+
+    <!-- 首页看板：单场考试概况（应考含分配部门子树用户，口径同考试大厅） -->
+    <select id="selectExamOverviewByPaper" resultType="java.util.HashMap">
+        select #{paperId} paperId,
+               ifnull(max(p.paper_name), concat('历史试卷#', #{paperId})) paperName,
+               ifnull(max(p.paper_score), 0) paperScore,
+               case when ifnull(max(p.paper_score), 0) > 0 then round(max(p.paper_score) * 0.6, 1) else 0 end passLine,
+               (select count(distinct u.user_id)
+                  from exam_paper_dept pd
+                  join sys_user u on u.del_flag = '0' and u.status = '0'
+                  join sys_dept ud on u.dept_id = ud.dept_id
+                 where pd.paper_id = #{paperId}
+                   and (find_in_set(pd.dept_id, ud.ancestors) or ud.dept_id = pd.dept_id)
+               ) expectedCount,
+               count(*) actualCount,
+               sum(a.status in ('1','2')) submitCount,
+               sum(a.status = '0') nosubmitCount,
+               ifnull(round(avg(case when a.status = '2' then a.total_score end), 1), 0) avgScore,
+               ifnull(max(case when a.status = '2' then a.total_score end), 0) maxScore,
+               ifnull(min(case when a.status = '2' then a.total_score end), 0) minScore,
+               sum(a.status = '2' and ifnull(p.paper_score, 0) > 0 and a.total_score >= p.paper_score * 0.6) passCount
+        from exam_paper_examinee a
+        left join exam_paper p on a.paper_id = p.id
+        where a.paper_id = #{paperId}
+    </select>
+
+    <!-- 首页看板：单场分数段分布（按总分/满分*100 百分比折算分段） -->
+    <select id="selectScoreSegments" resultType="java.util.HashMap">
+        select ifnull(sum(t.pct &lt; 60), 0) segLow,
+               ifnull(sum(t.pct between 60 and 69), 0) seg60,
+               ifnull(sum(t.pct between 70 and 79), 0) seg70,
+               ifnull(sum(t.pct between 80 and 89), 0) seg80,
+               ifnull(sum(t.pct &gt;= 90), 0) seg90
+        from (
+            select floor(a.total_score / p.paper_score * 100) pct
+            from exam_paper_examinee a
+            join exam_paper p on p.id = a.paper_id and ifnull(p.paper_score, 0) &gt; 0
+            where a.paper_id = #{paperId} and a.status = '2'
+        ) t
+    </select>
+
+    <!-- 首页看板：单场考生排名（分数降序，同分先交卷靠前） -->
+    <select id="selectExamRankByPaper" resultType="java.util.HashMap">
+        select a.user_id userId,
+               ifnull(b.nick_name, b.user_name) userName,
+               ifnull(d.dept_name, '未分配') deptName,
+               a.total_score score,
+               case when ifnull(p.paper_score, 0) > 0 then round(a.total_score / p.paper_score * 100, 1) else null end pctScore,
+               a.submit_time submitTime
+        from exam_paper_examinee a
+        left join sys_user b on a.user_id = b.user_id
+        left join sys_dept d on b.dept_id = d.dept_id
+        left join exam_paper p on a.paper_id = p.id
+        where a.paper_id = #{paperId} and a.status = '2'
+        order by a.total_score desc, a.submit_time asc
+        limit #{limit}
+    </select>
+
+    <!-- 首页看板：题目正确率排行（order=desc）/ 易错题（order=asc），仅统计客观题(单选/多选/判断/影像) -->
+    <select id="selectQuestionStats" resultType="java.util.HashMap">
+        select t.version_id versionId,
+               t.title,
+               t.rowsCnt,
+               t.rightCnt,
+               round(t.rightCnt / t.rowsCnt * 100, 1) rightRate
+        from (
+            select a.version_id,
+                   ifnull(v.title, concat('题目#', a.version_id)) title,
+                   count(*) rowsCnt,
+                   sum(case when a.correct = 1 then 1 else 0 end) rightCnt
+            from exam_paper_answer a
+            join exam_paper_examinee e on a.examinee_id = e.id
+                and e.paper_id = #{paperId} and e.status = '2'
+            left join question_version v on a.version_id = v.id
+            left join question_base b on v.base_id = b.id
+            where a.correct is not null
+              and ifnull(b.question_type, '0') in ('0','1','10','11')
+            group by a.version_id, v.title
+        ) t
+        order by
+        <choose>
+            <when test="order == 'asc'">round(t.rightCnt / t.rowsCnt * 100, 1) asc, t.rowsCnt desc</when>
+            <otherwise>round(t.rightCnt / t.rowsCnt * 100, 1) desc, t.rowsCnt desc</otherwise>
+        </choose>
+        limit #{limit}
+    </select>
+
+    <!-- 首页看板：单场科室平均分对比 -->
+    <select id="selectDeptCompare" resultType="java.util.HashMap">
+        select ifnull(d.dept_name, '未分配') deptName,
+               count(distinct a.user_id) userCount,
+               ifnull(round(avg(a.total_score), 1), 0) avgScore,
+               ifnull(max(a.total_score), 0) maxScore,
+               ifnull(min(a.total_score), 0) minScore
+        from exam_paper_examinee a
+        left join sys_user u on a.user_id = u.user_id
+        left join sys_dept d on u.dept_id = d.dept_id
+        where a.paper_id = #{paperId} and a.status = '2'
+        group by d.dept_name
+        order by avgScore desc
+    </select>
+
+    <!-- 统计报表：人员历史成绩汇总（跨考试，及格按各卷分数线判定） -->
+    <select id="selectUserStats" resultType="java.util.HashMap">
+        select u.user_id userId,
+               ifnull(u.nick_name, u.user_name) userName,
+               ifnull(d.dept_name, '未分配') deptName,
+               count(*) refCount,
+               ifnull(round(avg(e.total_score), 1), 0) avgScore,
+               ifnull(sum(e.total_score), 0) totalScore,
+               ifnull(max(e.total_score), 0) maxScore,
+               ifnull(min(e.total_score), 0) minScore,
+               sum(case when ifnull(p.paper_score, 0) > 0 and e.total_score >= p.paper_score * 0.6 then 1 else 0 end) passCount,
+               ifnull(round(sum(case when ifnull(p.paper_score, 0) > 0 and e.total_score >= p.paper_score * 0.6 then 1 else 0 end) / count(*) * 100, 1), 0) passRate
+        from exam_paper_examinee e
+        left join sys_user u on e.user_id = u.user_id
+        left join sys_dept d on u.dept_id = d.dept_id
+        left join exam_paper p on e.paper_id = p.id
+        where e.status = '2'
+        group by u.user_id, u.nick_name, u.user_name, d.dept_name
+        order by
+        <choose>
+            <when test="sort == 'total'">totalScore desc, avgScore desc</when>
+            <otherwise>avgScore desc, totalScore desc</otherwise>
+        </choose>
+    </select>
+
+    <!-- 统计报表：考试趋势（每场平均分/及格率，x轴按考试时间，历史卷兜底最早交卷时间） -->
+    <select id="selectTrend" resultType="java.util.HashMap">
+        select e.paper_id paperId,
+               ifnull(p.paper_name, concat('历史试卷#', e.paper_id)) paperName,
+               ifnull(p.begin_time,
+                   (select min(e2.submit_time) from exam_paper_examinee e2 where e2.paper_id = e.paper_id)
+               ) examTime,
+               ifnull(p.paper_score, 0) paperScore,
+               sum(e.status = '2') submitCount,
+               ifnull(round(avg(case when e.status = '2' then e.total_score end), 1), 0) avgScore,
+               ifnull(round(sum(case when e.status = '2' and ifnull(p.paper_score, 0) > 0
+                                  and e.total_score >= p.paper_score * 0.6 then 1 else 0 end)
+                     / sum(e.status = '2') * 100, 1), 0) passRate
+        from exam_paper_examinee e
+        left join exam_paper p on e.paper_id = p.id
+        group by e.paper_id, p.paper_name, p.begin_time, p.paper_score
+        order by examTime asc
+    </select>
+
+    <!-- 统计报表：跨考试科室对比 -->
+    <select id="selectDeptHistory" resultType="java.util.HashMap">
+        select ifnull(d.dept_name, '未分配') deptName,
+               count(distinct e.user_id) userCount,
+               count(*) refCount,
+               ifnull(round(avg(e.total_score), 1), 0) avgScore
+        from exam_paper_examinee e
+        left join sys_user u on e.user_id = u.user_id
+        left join sys_dept d on u.dept_id = d.dept_id
+        where e.status = '2'
+        group by d.dept_name
+        order by avgScore desc
+    </select>
+
+    <!-- 定时收卷：查询已过结束时间但仍未交卷的答卷（结束时间由应用传入，避免数据库与应用时区不一致）
+         固定/时段试卷(paper_type!=2)：以 exam_paper.end_time 为准
+         任务试卷(paper_type=2)：以 答卷进入时间 + 试卷时长(duration分钟) 为准 -->
+    <select id="selectTimeoutExaminees" resultMap="ExamPaperExamineeResult">
+        select a.id, a.paper_id, c.paper_name, c.paper_type, a.user_id, a.status, a.create_time
+        from exam_paper_examinee a
+        inner join exam_paper c on a.paper_id = c.id
+        where a.status = '0'
+          and (
+            (ifnull(c.paper_type, '0') != '2' and c.end_time is not null and c.end_time &lt; #{now})
+            or
+            (ifnull(c.paper_type, '0') = '2' and c.duration is not null and c.duration &gt; 0
+             and date_add(a.create_time, interval c.duration minute) &lt; #{now})
+          )
+    </select>
 
 </mapper>

@@ -8,14 +8,14 @@ eight:
   copyrightYear: 2023
   # 实例演示开关
   demoEnabled: true
-  # 文件路径 示例（ Windows配置D:/eight/uploadPath，Linux配置 /home/eight/uploadPath）
-  profile: D:/eight/uploadPath
+  # 文件路径（相对 JVM 工作目录；生产环境由外部 application-prod.yml 覆盖为安装向导填写的上传目录）
+  profile: ./uploadPath
   # 获取ip地址开关
   addressEnabled: false
   # 验证码类型 math 数字计算 char 字符验证
   captchaType: math
-  # 前端访问图片前缀
-  frontProfile: /dev-api/profile
+  # 前端访问图片前缀（生产环境需与前端 VUE_APP_BASE_API 保持一致）
+  frontProfile: /exam-api/profile
 
 # 开发环境配置
 server:
@@ -35,10 +35,10 @@ server:
       # Tomcat启动初始化的线程数，默认值10
       min-spare: 100
 
-# 日志配置
+# 日志配置（通过 LOG_LEVEL 环境变量控制，生产环境建议 info 或 warn）
 logging:
   level:
-    com.eight: debug
+    com.eight: ${LOG_LEVEL:info}
     org.springframework: warn
 
 # 用户配置
@@ -56,28 +56,31 @@ spring:
     # 国际化资源文件路径
     basename: i18n/messages
   profiles:
-    active: dev
+    active: ${SPRING_PROFILES_ACTIVE:dev}
   # 文件上传
   servlet:
     multipart:
-      # 单个文件大小
-      max-file-size: 10MB
+      # 单个文件大小（在线学习支持视频课程，放宽到 500MB）
+      max-file-size: 500MB
       # 设置总上传的文件大小
-      max-request-size: 20MB
-  # 服务模块
+      max-request-size: 500MB
+  # 服务模块（生产环境建议关闭热部署）
   devtools:
     restart:
-      # 热部署开关
-      enabled: true
+      # 热部署开关，默认关闭防止生产环境意外重启
+      enabled: ${DEVTOOLS_ENABLED:false}
 
 # token配置
 token:
   # 令牌自定义标识
   header: Authorization
-  # 令牌密钥
-  secret: abcdefghijklmnopqrstuvwxyz
-  # 令牌有效期（默认30分钟）
-  expireTime: 30
+  # 令牌密钥（**生产环境必须通过 JWT_SECRET 环境变量注入 64+ 字符随机密钥**）
+  # 默认占位字符串仅用于本地开发，切勿用于生产
+  secret: ${JWT_SECRET:change_me_in_prod_please_use_a_64_char_random_secret_key_xxxxxxxxxxxx}
+  # 令牌有效期（默认120分钟=2小时）
+  # 在线用户列表直接取 Redis keys，用户关浏览器后 2 小时自动过期清除，
+  # 活跃用户每次请求自动续期，不会掉线
+  expireTime: 120
 
 # MyBatis配置
 mybatis:
@@ -99,10 +102,10 @@ pagehelper:
   supportMethodsArguments: true
   params: count=countSql
 
-# Swagger配置
+# Swagger配置（生产环境建议关闭，仅在 dev/profile 下开启）
 swagger:
-  # 是否开启swagger
-  enabled: true
+  # 是否开启swagger，通过 SWAGGER_ENABLED 环境变量控制
+  enabled: ${SWAGGER_ENABLED:false}
   # 请求前缀
   pathMapping: /
 
@@ -114,10 +117,3 @@ xss:
   excludes: /system/notice
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*
-
-# 人脸识别虹软配置
-face:
-  type: 1
-  arcsoft:
-    libPath: D:/code/2024/arc/libs/WIN64
-    faceSimilar: 0.9

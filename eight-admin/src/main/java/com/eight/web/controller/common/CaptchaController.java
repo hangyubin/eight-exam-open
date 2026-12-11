@@ -11,7 +11,6 @@ import org.springframework.util.FastByteArrayOutputStream;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.google.code.kaptcha.Producer;
-import com.eight.common.config.EightConfig;
 import com.eight.common.constant.CacheConstants;
 import com.eight.common.constant.Constants;
 import com.eight.common.core.domain.AjaxResult;
@@ -46,6 +45,8 @@ public class CaptchaController
     public AjaxResult getCode(HttpServletResponse response) throws IOException
     {
         AjaxResult ajax = AjaxResult.success();
+        // 注册功能开关（登录页据此显示/隐藏「立即注册」入口）
+        ajax.put("register", "true".equals(configService.selectConfigByKey("sys.account.registerUser")));
         boolean captchaEnabled = configService.selectCaptchaEnabled();
         ajax.put("captchaEnabled", captchaEnabled);
         if (!captchaEnabled)
@@ -60,19 +61,19 @@ public class CaptchaController
         String capStr = null, code = null;
         BufferedImage image = null;
 
-        // 生成验证码
-        String captchaType = EightConfig.getCaptchaType();
-        if ("math".equals(captchaType))
+        // 生成验证码：类型实时读取参数设置 sys.account.captchaType（math数字计算 char字符验证），非 char 一律按 math 处理
+        String captchaType = configService.selectConfigByKey("sys.account.captchaType");
+        if ("char".equals(captchaType))
+        {
+            capStr = code = captchaProducer.createText();
+            image = captchaProducer.createImage(capStr);
+        }
+        else
         {
             String capText = captchaProducerMath.createText();
             capStr = capText.substring(0, capText.lastIndexOf("@"));
             code = capText.substring(capText.lastIndexOf("@") + 1);
             image = captchaProducerMath.createImage(capStr);
-        }
-        else if ("char".equals(captchaType))
-        {
-            capStr = code = captchaProducer.createText();
-            image = captchaProducer.createImage(capStr);
         }
 
         redisCache.setCacheObject(verifyKey, code, Constants.CAPTCHA_EXPIRATION, TimeUnit.MINUTES);

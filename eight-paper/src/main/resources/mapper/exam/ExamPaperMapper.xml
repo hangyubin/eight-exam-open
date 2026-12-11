@@ -6,6 +6,10 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     
     <resultMap type="ExamPaperBody" id="ExamPaperResult">
         <result property="id"    column="id"    />
+        <!-- 当前登录考生本人的答卷状态：0未交卷 1已交卷 2已判分 -->
+        <result property="gradeStatus"    column="grade_status"    />
+        <!-- 当前登录考生本人的总得分 -->
+        <result property="myScore"        column="my_score"        />
         <result property="deptId"    column="dept_id"    />
         <result property="depts"    column="depts"    />
         <result property="paperName"    column="paper_name"    />
@@ -23,10 +27,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="updateBy"    column="update_by"    />
         <result property="updateTime"    column="update_time"    />
         <result property="patterns"    column="patterns"    />
+        <result property="switchLimit" column="switch_limit" />
+        <result property="auditStatus" column="audit_status" />
+        <result property="auditBy"     column="audit_by"     />
+        <result property="auditTime"   column="audit_time"   />
+        <result property="auditRemark" column="audit_remark" />
     </resultMap>
 
     <sql id="selectExamPaperVo">
-        select id, dept_id, depts, paper_name, begin_time, end_time, duration, paper_score, status, paper_type, compose_type, grades, del_flag, create_by, create_time, update_by, update_time,patterns from exam_paper
+        select id, dept_id, depts, paper_name, begin_time, end_time, duration, paper_score, status, paper_type, compose_type, grades, del_flag, create_by, create_time, update_by, update_time, patterns, switch_limit, audit_status, audit_by, audit_time, audit_remark from exam_paper
     </sql>
 
     <select id="selectExamPaperList" parameterType="ExamPaper" resultMap="ExamPaperResult">
@@ -43,6 +52,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="paperType != null  and paperType != ''"> and paper_type = #{paperType}</if>
             <if test="composeType != null  and composeType != ''"> and compose_type = #{composeType}</if>
             <if test="grades != null  and grades != ''"> and grades = #{grades}</if>
+            <if test="auditStatus != null  and auditStatus != ''"> and audit_status = #{auditStatus}</if>
         </where>
         order  by id desc
     </select>
@@ -57,24 +67,65 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             #{id}
         </foreach>
     </select>
+    <!-- 考生考试大厅：已发布且部门匹配的全部试卷都返回（含未开始/已结束），是否可进入由前端按时间窗控制 -->
     <select id="selectExamineePaperList" parameterType="ExamPaper" resultMap="ExamPaperResult">
-        select * from (
-        select p.* from exam_paper p,sys_dept d,exam_paper_dept r where  p.id=r.paper_id and (find_in_set( r.dept_id , ancestors)  or d.dept_id=r.dept_id)
-         and d.dept_id = #{depts} and p.paper_type in (0,1) and now() between p.begin_time  and p.end_time and p.status ='1'
-        <if test="paperName != null  and paperName != ''"> and paper_name like concat('%', #{paperName}, '%')</if>
-        <if test="id != null "> and id = #{id}</if>
-        union
-        select p.* from exam_paper p,sys_dept d,exam_paper_dept r where  p.id=r.paper_id and (find_in_set( r.dept_id , ancestors)  or d.dept_id=r.dept_id)
-        and d.dept_id = #{depts} and p.paper_type = 2  and p.status ='1'
-        <if test="paperName != null  and paperName != ''"> and paper_name like concat('%', #{paperName}, '%')</if>
-        <if test="id != null "> and id = #{id}</if> ) tmp order by id desc
-    </select>
-    <select id="selectMarkPaperList" parameterType="ExamPaper" resultMap="ExamPaperResult">
-        select p.* from exam_paper p where p.status = '1' and find_in_set(#{grades},p.grades )
-         <if test="paperName != null  and paperName != ''"> and paper_name like concat('%', #{paperName}, '%')</if>
-        <if test="id != null "> and id = #{id}</if> order by id desc
+        select p.*,(select e.status from exam_paper_examinee e where e.paper_id=p.id and e.user_id=#{params.userId} limit 1) grade_status,
+               (select e.total_score from exam_paper_examinee e where e.paper_id=p.id and e.user_id=#{params.userId} limit 1) my_score
+        from exam_paper p
+        where p.del_flag = '0' and p.paper_type in (0,1,2) and p.status = '1'
+        <choose>
+            <!-- 有部门的用户：只返回分配给本人（或其上级部门）的试卷 -->
+            <when test="depts != null and depts != ''">
+                and exists (select 1 from exam_paper_dept r, sys_dept d
+                            where r.paper_id = p.id and d.dept_id = #{depts}
+                              and (find_in_set(r.dept_id, d.ancestors) or d.dept_id = r.dept_id))
+            </when>
+            <!-- 无部门的用户（如管理员）：回退为显示所有已分配部门的试卷 -->
+            <otherwise>
+                and exists (select 1 from exam_paper_dept r where r.paper_id = p.id)
+            </otherwise>
+        </choose>
+        <if test="paperName != null and paperName != ''"> and p.paper_name like concat('%', #{paperName}, '%')</if>
+        <if test="id != null"> and p.id = #{id}</if>
+        order by p.id desc
     </select>
 
+    <!-- 考试管理：全部试卷列表（含考生数/已交卷/平均分/最高分/及格数统计，不分部门） -->
+    <select id="selectPaperManageList" parameterType="ExamPaper" resultType="java.util.HashMap">
+        select p.id id,
+               p.paper_name paperName,
+               p.paper_type paperType,
+               p.compose_type composeType,
+               p.begin_time beginTime,
+               p.end_time endTime,
+               p.duration duration,
+               p.paper_score paperScore,
+               p.status status,
+               p.switch_limit switchLimit,
+               ifnull(s.examineeCount, 0) examineeCount,
+               ifnull(s.submitCount, 0) submitCount,
+               ifnull(s.avgScore, 0) avgScore,
+               ifnull(s.maxScore, 0) maxScore,
+               ifnull(s.passCount, 0) passCount
+        from exam_paper p
+        left join (
+            select e.paper_id paperId,
+                   count(*) examineeCount,
+                   sum(case when e.status = '2' then 1 else 0 end) submitCount,
+                   round(avg(case when e.status = '2' then e.total_score end), 1) avgScore,
+                   max(case when e.status = '2' then e.total_score end) maxScore,
+                   sum(case when e.status = '2' and ifnull(pp.paper_score, 0) > 0 and e.total_score >= pp.paper_score * 0.6 then 1 else 0 end) passCount
+            from exam_paper_examinee e
+            left join exam_paper pp on pp.id = e.paper_id
+            group by e.paper_id
+        ) s on s.paperId = p.id
+        where p.del_flag = '0'
+        <if test="paperName != null and paperName != ''"> and p.paper_name like concat('%', #{paperName}, '%')</if>
+        <if test="status != null and status != ''"> and p.status = #{status}</if>
+        <if test="paperType != null and paperType != ''"> and p.paper_type = #{paperType}</if>
+        <if test="id != null"> and p.id = #{id}</if>
+        order by p.id desc
+    </select>
     <insert id="insertExamPaper" parameterType="ExamPaper" useGeneratedKeys="true" keyProperty="id">
         insert into exam_paper
         <trim prefix="(" suffix=")" suffixOverrides=",">
@@ -95,6 +146,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="updateBy != null">update_by,</if>
             <if test="updateTime != null">update_time,</if>
             <if test="patterns != null">patterns,</if>
+            <if test="switchLimit != null">switch_limit,</if>
+            <if test="auditStatus != null">audit_status,</if>
+            <if test="auditBy != null">audit_by,</if>
+            <if test="auditTime != null">audit_time,</if>
+            <if test="auditRemark != null">audit_remark,</if>
          </trim>
         <trim prefix="values (" suffix=")" suffixOverrides=",">
             <if test="deptId != null">#{deptId},</if>
@@ -114,6 +170,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="updateBy != null">#{updateBy},</if>
             <if test="updateTime != null">#{updateTime},</if>
             <if test="patterns != null">#{patterns},</if>
+            <if test="switchLimit != null">#{switchLimit},</if>
+            <if test="auditStatus != null">#{auditStatus},</if>
+            <if test="auditBy != null">#{auditBy},</if>
+            <if test="auditTime != null">#{auditTime},</if>
+            <if test="auditRemark != null">#{auditRemark},</if>
          </trim>
     </insert>
 
@@ -145,6 +206,11 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="updateBy != null">update_by = #{updateBy},</if>
             <if test="updateTime != null">update_time = #{updateTime},</if>
             <if test="patterns != null">patterns = #{patterns},</if>
+            <if test="switchLimit != null">switch_limit = #{switchLimit},</if>
+            <if test="auditStatus != null">audit_status = #{auditStatus},</if>
+            <if test="auditBy != null">audit_by = #{auditBy},</if>
+            <if test="auditTime != null">audit_time = #{auditTime},</if>
+            <if test="auditRemark != null">audit_remark = #{auditRemark},</if>
         </trim>
         where id = #{id}
     </update>

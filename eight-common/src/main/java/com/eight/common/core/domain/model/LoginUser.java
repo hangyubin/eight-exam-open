@@ -42,6 +42,14 @@ public class LoginUser implements UserDetails
     private Long expireTime;
 
     /**
+     * 最后活跃时间（毫秒时间戳）
+     * 每次请求到达后端时刷新，用于"在线用户"实时判断：
+     *   lastActiveTime 在 3 分钟内 = 活跃在线
+     *   lastActiveTime 超过 3 分钟 = 视为已离开（关浏览器/断网）
+     */
+    private Long lastActiveTime;
+
+    /**
      * 登录IP地址
      */
     private String ipaddr;
@@ -236,6 +244,16 @@ public class LoginUser implements UserDetails
     public void setExpireTime(Long expireTime)
     {
         this.expireTime = expireTime;
+    }
+
+    public Long getLastActiveTime()
+    {
+        return lastActiveTime;
+    }
+
+    public void setLastActiveTime(Long lastActiveTime)
+    {
+        this.lastActiveTime = lastActiveTime;
     }
 
     public Set<String> getPermissions()

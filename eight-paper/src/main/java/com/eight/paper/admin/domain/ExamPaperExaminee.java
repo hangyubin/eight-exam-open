@@ -29,22 +29,30 @@ public class ExamPaperExaminee
     @Excel(name = "考生编号",sort = 2)
     private Integer userId;
 
-    /** 阅卷状态，0:未交卷;1:待阅卷;2:已阅卷 */
-    @Excel(name = "阅卷状态，0:未交卷;1:待阅卷;2:已阅卷")
+    /** 答卷状态，0:未交卷;1:已交卷;2:已判分 */
+    @Excel(name = "答卷状态，0:未交卷;1:已交卷;2:已判分")
     private String status;
+
+    /** 已切屏次数 */
+    private Integer switchCount;
+
+    /** 累计切屏时长（秒） */
+    private Integer switchDuration;
+
+    /** 强制交卷标识 0否 1强制收卷 2退回重答 */
+    private String forceSubmit;
 
     /** 答卷提交时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     @Excel(name = "答卷提交时间", width = 30, dateFormat = "yyyy-MM-dd HH:mm:ss",sort = 4)
     private Date submitTime;
 
-    /** 阅卷人id，sys_user.id */
-    @Excel(name = "阅卷人编号",sort = 5)
+    /** 判分人id，sys_user.id（历史字段，阅卷模块已移除，交卷即系统自动判分，不再写入） */
     private Integer gradeId;
 
-    /** 阅卷时间 */
+    /** 判分时间 */
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
-    @Excel(name = "阅卷时间", width = 30, dateFormat = "yyyy-MM-dd HH:mm:ss",sort = 7)
+    @Excel(name = "判分时间", width = 30, dateFormat = "yyyy-MM-dd HH:mm:ss",sort = 7)
     private Date gradeTime;
 
     /** 试卷试题顺序 */

@@ -5,6 +5,7 @@ Vue.use(Router)
 
 /* Layout */
 import Layout from '@/layout'
+import examLayout from '@/layout/exam/Layout'
 
 /**
  * Note: 路由配置项
@@ -62,17 +63,11 @@ export const constantRoutes = [
     hidden: true
   },
   {
+    // 系统概况页挂在「系统管理」菜单下（/system/home），根路径仅做跳转
     path: '',
     component: Layout,
-    redirect: 'index',
-    children: [
-      {
-        path: 'index',
-        component: () => import('@/views/index'),
-        name: 'Index',
-        meta: { title: '首页', icon: 'dashboard', affix: true }
-      }
-    ]
+    redirect: '/system/home',
+    hidden: true
   },
   {
     path: '/user',
@@ -85,6 +80,85 @@ export const constantRoutes = [
         component: () => import('@/views/system/user/profile/index'),
         name: 'Profile',
         meta: { title: '个人中心', icon: 'user' }
+      }
+    ]
+  },
+  {
+    path: '/portal',
+    component: examLayout,
+    hidden: true,
+    redirect: '/portal/list',
+    children: [
+      {
+        path: 'list',
+        component: () => import('@/views/portal/hall'),
+        name: 'PortalHall',
+        meta: { title: '考试大厅' }
+      },
+      {
+        path: 'score',
+        component: () => import('@/views/portal/score'),
+        name: 'PortalScore',
+        meta: { title: '我的成绩' }
+      },
+      {
+        path: 'practice',
+        component: () => import('@/views/portal/practice'),
+        name: 'PortalPractice',
+        meta: { title: '题库练习' }
+      },
+      {
+        path: 'practice/answer',
+        component: () => import('@/views/portal/practiceAnswer'),
+        name: 'PortalPracticeAnswer',
+        meta: { title: '答题练习' }
+      },
+      {
+        path: 'learn',
+        component: () => import('@/views/portal/learn'),
+        name: 'PortalLearn',
+        meta: { title: '在线学习' }
+      },
+      {
+        path: 'learn/detail/:id',
+        component: () => import('@/views/portal/learnDetail'),
+        name: 'PortalLearnDetail',
+        meta: { title: '课程详情' }
+      },
+      {
+        /* 复用管理端个人中心页面，但挂在考生布局下，避免考生被带入管理端 Layout */
+        path: 'profile',
+        component: () => import('@/views/system/user/profile/index'),
+        name: 'PortalProfile',
+        meta: { title: '个人中心' }
+      }
+    ]
+  },
+  {
+    /* 考试答题页（所有登录用户可进） */
+    path: '/examcenter/examInfo',
+    component: examLayout,
+    hidden: true,
+    children: [
+      {
+        path: 'paper/:id(\\d+)',
+        component: () => import('@/views/paper/exam/examInfo'),
+        name: 'ExamInfoDetail',
+        meta: { title: '考试中' }
+      }
+    ]
+  },
+  {
+    /* 答卷明细页（所有登录用户可进） */
+    path: '/examcenter/recordInfo',
+    component: examLayout,
+    hidden: true,
+    children: [
+      {
+        path: 'paper/:id(\\d+)',
+        component: () => import('@/views/paper/record/recordInfo'),
+        name: 'RecordInfo',
+        meta: { title: '答卷明细' }
       }
     ]
   }
@@ -134,90 +208,6 @@ export const dynamicRoutes = [
       }
     ]
   },
-  {
-    path: '/monitor/job-log',
-    component: Layout,
-    hidden: true,
-    permissions: ['monitor:job:list'],
-    children: [
-      {
-        path: 'index/:jobId(\\d+)',
-        component: () => import('@/views/monitor/job/log'),
-        name: 'JobLog',
-        meta: { title: '调度日志', activeMenu: '/monitor/job' }
-      }
-    ]
-  },
-  {
-    path: '/tool/gen-edit',
-    component: Layout,
-    hidden: true,
-    permissions: ['tool:gen:edit'],
-    children: [
-      {
-        path: 'index/:tableId(\\d+)',
-        component: () => import('@/views/tool/gen/editTable'),
-        name: 'GenEdit',
-        meta: { title: '修改生成配置', activeMenu: '/tool/gen' }
-      }
-    ]
-  },
-   {
-    path: '/exam/examInfo',
-    component: Layout,
-    hidden: true,
-    permissions: ['paper:exam:query'],
-    children: [
-      {
-        path: 'paper/:id(\\d+)',
-        component: () => import('@/views/paper/exam/examInfo'),
-        name: 'ExamInfo',
-        meta: { title: '试卷详情', activeMenu: '/exam/list' }
-      }
-    ]
-  },
-  {
-   path: '/mark/examinee-list',
-   component: Layout,
-   hidden: true,
-   permissions: ['paper:mark:listExaminee'],
-   children: [
-     {
-       path: 'paper/:id(\\d+)',
-       component: () => import('@/views/paper/mark/examineeIndex'),
-       name: 'ExamInfo',
-       meta: { title: '答题列表', activeMenu: '/mark/list' }
-     }
-   ]
- },
- {
-  path: '/mark/markInfo',
-  component: Layout,
-  hidden: true,
-  permissions: ['paper:mark:getExamineeExamInfo'],
-  children: [
-    {
-      path: 'paper/:id(\\d+)',
-      component: () => import('@/views/paper/mark/markInfo'),
-      name: 'ExamInfo',
-      meta: { title: '阅卷详情', activeMenu: '/mark/list' }
-    }
-  ]
-  },
-  {
-   path: '/exam/recordInfo',
-   component: Layout,
-   hidden: true,
-   permissions: ['paper:exam:record'],
-   children: [
-     {
-       path: 'paper/:id(\\d+)',
-       component: () => import('@/views/paper/record/recordInfo'),
-       name: 'RecordInfo',
-       meta: { title: '答卷明细', activeMenu: '/exam/record' }
-     }
-   ]
-   },
    {
     path: '/paper/add',
     component: Layout,
@@ -227,39 +217,23 @@ export const dynamicRoutes = [
       {
         path: 'random',
         component: () => import('@/views/paper/paper/randomPaper'),
-        name: 'PaperInfo',
+        name: 'PaperInfoRandom',
         meta: { title: '抽题组卷', activeMenu: '/paper/paper' }
+      },
+      {
+        path: 'dynamics',
+        component: () => import('@/views/paper/paper/dynamicsPaper'),
+        name: 'PaperInfoDynamics',
+        meta: { title: '动态组卷', activeMenu: '/paper/paper' }
+      },
+      {
+        path: 'artificial',
+        component: () => import('@/views/paper/paper/artificialPaper'),
+        name: 'PaperInfoArtificial',
+        meta: { title: '手动组卷', activeMenu: '/paper/paper' }
       }
     ]
-    },
-    {
-     path: '/paper/add',
-     component: Layout,
-     hidden: true,
-     permissions: ['paper:paper:add'],
-     children: [
-       {
-         path: 'dynamics',
-         component: () => import('@/views/paper/paper/dynamicsPaper'),
-         name: 'PaperInfo',
-         meta: { title: '动态组卷', activeMenu: '/paper/paper' }
-       }
-     ]
-     },
-     {
-      path: '/paper/add',
-      component: Layout,
-      hidden: true,
-      permissions: ['paper:paper:add'],
-      children: [
-        {
-          path: 'artificial',
-          component: () => import('@/views/paper/paper/artificialPaper'),
-          name: 'PaperInfo',
-          meta: { title: '手动组卷', activeMenu: '/paper/paper' }
-        }
-      ]
-      }
+  }
 ]
 
 // 防止连续点击多次路由报错

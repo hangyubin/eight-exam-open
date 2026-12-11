@@ -132,6 +132,36 @@ public interface IQuestionBaseService
     public int deleteQuestionBaseById(Integer id);
 
     /**
+     * 一键清除指定题库章节（含子章节）下的全部试题（逻辑删除）
+     *
+     * @param sectionId 题库章节节点id
+     * @return 清除条数
+     */
+    int clearQuestionsBySectionId(Integer sectionId);
+
+    /**
+     * 一键清空整个题库（所有章节的试题，逻辑删除）
+     *
+     * @return 清除条数
+     */
+    int clearAllQuestions();
+
+    /**
+     * 统计指定题库章节（含子章节）下未删除的试题数量
+     *
+     * @param sectionId 题库章节节点id
+     * @return 试题数量
+     */
+    int countQuestionsBySectionId(Integer sectionId);
+
+    /**
+     * 统计整个题库未删除的试题数量
+     *
+     * @return 试题数量
+     */
+    int countAllQuestions();
+
+    /**
      * 导入试题
      * @param questions 试题列表
      * @param uuid 导入业务流水号

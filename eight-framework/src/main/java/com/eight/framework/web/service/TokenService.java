@@ -1,5 +1,6 @@
 package com.eight.framework.web.service;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -111,6 +112,9 @@ public class TokenService
         String token = IdUtils.fastUUID();
         loginUser.setToken(token);
         setUserAgent(loginUser);
+        // 单会话策略：同一用户再次登录时，先删除其全部旧会话，仅保留本次最新登录，
+        // 避免在线用户列表同一账号堆积多条记录
+        kickOutSameUserOldSessions(loginUser);
         refreshToken(loginUser);
 
         Map<String, Object> claims = new HashMap<>();
@@ -119,19 +123,48 @@ public class TokenService
     }
 
     /**
-     * 验证令牌有效期，相差不足20分钟，自动刷新缓存
+     * 踢出同一用户的所有旧会话（单会话策略：新登录挤掉旧登录）
      *
-     * @param loginUser
-     * @return 令牌
+     * @param loginUser 本次登录用户
+     */
+    private void kickOutSameUserOldSessions(LoginUser loginUser)
+    {
+        try
+        {
+            Long userId = loginUser.getUser().getUserId();
+            if (userId == null)
+            {
+                return;
+            }
+            Collection<String> keys = redisCache.keys(CacheConstants.LOGIN_TOKEN_KEY + "*");
+            for (String key : keys)
+            {
+                LoginUser old = redisCache.getCacheObject(key);
+                if (old != null && old.getUser() != null && userId.equals(old.getUser().getUserId()))
+                {
+                    redisCache.deleteObject(key);
+                }
+            }
+        }
+        catch (Exception e)
+        {
+            // 清理旧会话失败不阻断本次登录
+        }
+    }
+
+    /**
+     * 验证令牌有效期 —— 每次请求都刷新 Redis TTL
+     *
+     * 设计意图：
+     *   · 活跃用户每次发请求 → Redis TTL 自动续期 → 永不掉线
+     *   · 用户关浏览器 / 不调 logout → Redis TTL 自然走完 → 自动清理
+     *   · 在线用户列表从 Redis keys 实时列出 → 不会再出现"退出了还显示在线"
+     *
+     * @param loginUser 登录用户
      */
     public void verifyToken(LoginUser loginUser)
     {
-        long expireTime = loginUser.getExpireTime();
-        long currentTime = System.currentTimeMillis();
-        if (expireTime - currentTime <= MILLIS_MINUTE_TEN)
-        {
-            refreshToken(loginUser);
-        }
+        refreshToken(loginUser);
     }
 
     /**
@@ -141,8 +174,10 @@ public class TokenService
      */
     public void refreshToken(LoginUser loginUser)
     {
-        loginUser.setLoginTime(System.currentTimeMillis());
-        loginUser.setExpireTime(loginUser.getLoginTime() + expireTime * MILLIS_MINUTE);
+        long now = System.currentTimeMillis();
+        loginUser.setLoginTime(now);
+        loginUser.setLastActiveTime(now);
+        loginUser.setExpireTime(now + expireTime * MILLIS_MINUTE);
         // 根据uuid将loginUser缓存
         String userKey = getTokenKey(loginUser.getToken());
         redisCache.setCacheObject(userKey, loginUser, expireTime, TimeUnit.MINUTES);

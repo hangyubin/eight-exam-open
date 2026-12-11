@@ -59,6 +59,12 @@ public class QuestionListBody extends QuestionBase
     @ApiModelProperty("是否考生答题")
     private Boolean isExaminee = false;
 
+    @ApiModelProperty("是否随机排序（练习用，true时按rand()排序从全量结果中随机取题）")
+    private Boolean random = false;
+
+    @ApiModelProperty("查询条数上限（为空时不限制）")
+    private Integer limit;
+
     @ApiModelProperty("正确标志")
     private Integer correct;
 

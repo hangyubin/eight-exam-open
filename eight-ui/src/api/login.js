@@ -30,6 +30,17 @@ export function register(data) {
   })
 }
 
+// 注册页可选部门树（匿名访问，数据来自部门管理）
+export function getRegisterDepts() {
+  return request({
+    url: '/register/depts',
+    headers: {
+      isToken: false
+    },
+    method: 'get'
+  })
+}
+
 // 获取用户详细信息
 export function getInfo() {
   return request({

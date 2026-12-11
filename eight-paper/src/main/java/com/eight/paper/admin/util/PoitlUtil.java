@@ -95,14 +95,14 @@ public class PoitlUtil {
     public static Map<String, Object> createHeader(Documents.DocumentBuilder of, List<Integer> questionTypes) {
         Map<String, Object> dataAll = new HashMap<>();
         of.addParagraph(Paragraphs.of(Texts.of("{{paperName}}").bold().fontSize(18).create()).center().create());
-        String[] questionTypeNames = ExamConstants.QUESTIONTYPE_NAMES.split(";");
         List<String> listRow0 = Lists.newArrayList();
         List<String> listRow1 = Lists.newArrayList();
         if (questionTypes.size() > 0) {
             listRow0.add("题型");
             listRow1.add("每项\n得分");
             for (Integer i : questionTypes) {
-                listRow0.add(questionTypeNames[i]);
+                QuestionTypeEnum typeEnum = QuestionTypeEnum.fromCode(String.valueOf(i));
+                listRow0.add(typeEnum != null ? typeEnum.getName() : String.valueOf(i));
                 listRow1.add("{{varQuestion_" + i + "}}");
             }
             listRow0.add("总分");

@@ -62,17 +62,25 @@ public class QuestionRepoServiceImpl implements IQuestionRepoService
     public int insertQuestionRepo(QuestionRepo questionRepo)
     {
         QuestionRepo info = questionRepoMapper.selectQuestionRepoByRepoId(questionRepo.getParentId());
-        // 如果父节点不为正常状态,则不允许新增子节点
-        if (!UserConstants.DEPT_NORMAL.equals(info.getStatus()))
+        if (info != null)
         {
-            throw new ServiceException("试题题库章节停用，不允许新增");
+            // 如果父节点不为正常状态,则不允许新增子节点
+            if (!UserConstants.DEPT_NORMAL.equals(info.getStatus()))
+            {
+                throw new ServiceException("试题题库章节停用，不允许新增");
+            }
+            if (!UserConstants.DEPT_NORMAL.equals(info.getDelFlag()))
+            {
+                throw new ServiceException("试题题库章节已删除，不允许新增");
+            }
+            questionRepo.setAncestors(info.getAncestors() + "," + questionRepo.getParentId());
         }
-        if (!UserConstants.DEPT_NORMAL.equals(info.getDelFlag()))
+        else
         {
-            throw new ServiceException("试题题库章节已删除，不允许新增");
+            // 新增顶级章节（父节点 id=0，表中无对应记录）时祖级固定为 0
+            questionRepo.setAncestors("0");
         }
         questionRepo.setCreateTime(DateUtils.getNowDate());
-        questionRepo.setAncestors(info.getAncestors() + "," + questionRepo.getParentId());
         return questionRepoMapper.insertQuestionRepo(questionRepo);
     }
 

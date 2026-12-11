@@ -60,14 +60,8 @@
                         <el-checkbox-group v-model="form.patternList" size="small" >
                           <el-checkbox-button v-for="dict in dict.type.paper_pattern" :label="dict.value" :key="dict.value">{{dict.label}}</el-checkbox-button>
                         </el-checkbox-group>
-                      </el-form-item>
-                    </el-col>
-                  </el-row>
-                  <el-row>
-                    <el-col :span="24">
-                      <el-form-item label="阅卷人" prop="grades">
-                          <el-button :key="index" v-for="(grade,index) in form.gradeUsers" type="primary" plain  size="mini" @click="form.gradeUsers.splice(index,1)">{{grade.userName+'-'+grade.nickName}}<i class="el-icon-delete el-icon--right"></i></el-button>
-                          <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="questionGradeUsers()">添加</el-button>
+                        <el-input-number v-if="form.patternList && form.patternList.indexOf('3') !== -1" v-model="form.switchLimit" :min="0" :max="99" size="mini" style="margin-left:12px" controls-position="right" />
+                        <span v-if="form.patternList && form.patternList.indexOf('3') !== -1" style="margin-left:6px;font-size:12px;color:#909399">切屏次数上限(0不限)</span>
                       </el-form-item>
                     </el-col>
                   </el-row>
@@ -110,7 +104,7 @@
 
     <el-dialog title="选择试题" :visible.sync="openQuestion" width="80%" append-to-body>
       <el-col :span="20" :xs="24">
-        <el-form :model="queryQuestionParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
+        <el-form :model="queryQuestionParams" ref="queryQuestionForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
           <el-form-item label="标题" prop="title">
             <el-input
               v-model="queryQuestionParams.title"
@@ -128,6 +122,16 @@
                 :value="dict.value"
               ></el-option>
             </el-select>
+          </el-form-item>
+          <el-form-item label="章节" prop="sectionId">
+            <treeselect
+              v-model="queryQuestionParams.sectionId"
+              :options="repoOptionsSelect"
+              :normalizer="normalizerRepo"
+              :show-count="true"
+              placeholder="请选择题库章节"
+              style="width: 240px"
+            />
           </el-form-item>
           <el-form-item>
             <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuestionQuery">搜索</el-button>
@@ -199,7 +203,7 @@
 </template>
 
 <script>
-import { listPaper, getPaper, delPaper, createPaper, updatePaper, editPaper,getQuestions } from "@/api/paper/paper";
+import { getPaper, createPaper, updatePaper, getQuestions } from "@/api/paper/paper";
 import { listQuestion, getQuestion } from "@/api/paper/question";
 import { listRepo } from "@/api/paper/repo";
 import {  allocatedUserList } from "@/api/system/role";
@@ -271,7 +275,7 @@ export default {
         paperName: null,
         beginTime: null,
         endTime: null,
-        duration: null,
+        duration: 60,
         paperScore: null,
         status: null,
         paperType: null,
@@ -307,12 +311,14 @@ export default {
         paperType: [
           { required: true, message: "试卷类型不能为空", trigger: "blur" }
         ],
+        duration: [
+          { required: true, message: "考试时长不能为空", trigger: "blur" }
+        ],
       }
     };
   },
   created() {
     this.handleAdd();
-    this.handleUpdate(7);
     this.getTreeselect();
     getDicts("question_level").then(response=>{
       this.questionLevel = response.data;
@@ -386,7 +392,7 @@ export default {
         paperName: null,
         beginTime: null,
         endTime: null,
-        duration: null,
+        duration: 60,
         paperScore: null,
         status: null,
         paperType: null,
@@ -398,6 +404,7 @@ export default {
         updateBy: null,
         updateTime: null,
         patternList: [],
+        switchLimit: 0,
       };
       this.resetForm("form");
     },
@@ -469,9 +476,10 @@ export default {
           this.form.depts.split(",").forEach(dept=>{this.form.deptList.push(dept)});
         }
         if(!this.form.groups){
-          this.form.groups=[{ groupName:'2'}];
+          this.form.groups=[{ groupName:'2', questions:[] }];
         }
-        if(!this.form.grades){
+        // 阅卷人列表兜底初始化，提交时按此字段拼接，缺失会抛空指针
+        if(!this.form.gradeUsers){
           this.form.gradeUsers = [];
         }
         if(this.form.beginTime){
@@ -550,15 +558,19 @@ export default {
           this.form.beginTime = this.parseTime(this.paperTime[0]);
           this.form.endTime = this.parseTime(this.paperTime[1]);  
           this.initPattern();
+          // 手动组卷类型码为 2（ComposeTypeEnum.Artificial），不传会落库成默认值 0（动态组卷）
+          this.form.composeType = '2';
           if (this.form.id != null) {
             updatePaper(this.form).then(response => {
               this.$modal.msgSuccess("修改成功");
-              this.open = false;
+              // 关闭当前组卷页签并回到试卷列表并刷新
+              this.$tab.closeOpenPage({ path: '/paper/paper', query: { t: Date.now() } });
             });
           } else {
             createPaper(this.form).then(response => {
               this.$modal.msgSuccess("新增成功");
-              this.open = false;
+              // 关闭当前组卷页签并回到试卷列表并刷新
+              this.$tab.closeOpenPage({ path: '/paper/paper', query: { t: Date.now() } });
             });
           }
         }
@@ -574,22 +586,6 @@ export default {
         patterns=patterns.substring(0,patterns.length-1);
       }
       this.form.patterns = patterns;
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id || this.ids;
-      this.$modal.confirm('是否确认删除考试试卷编号为"' + ids + '"的数据项？').then(function() {
-        return delPaper(ids);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
-    },
-    /** 导出按钮操作 */
-    handleExport() {
-      this.download('paper/paper/export', {
-        ...this.queryParams
-      }, `paper_${new Date().getTime()}.xlsx`)
     },
     /** 转换部门数据结构 */
     normalizer(node) {
@@ -644,6 +640,7 @@ export default {
     },
     questionRemove(questions,index){
       questions.splice(index,1)
+      this.changePaperScore();
     },
     /** 添加或删除试题 */
     paperEditQuestion(row,selected) {
@@ -669,9 +666,11 @@ export default {
           }
           groups.forEach((group,index)=>{
             if(index==this.groupIndex){
+              quesion.score = group.defaultScore || 0;
               group.questions.push(quesion)
             }
-          })  
+          })
+          this.changePaperScore();
         });
       }else{
         groups.forEach(group=>{
@@ -680,7 +679,8 @@ export default {
               group.questions.splice(index,1);
             }
           });
-        });  
+        });
+        this.changePaperScore();  
       }
     },     
   }

@@ -79,6 +79,31 @@ export function delQuestion(id) {
   })
 }
 
+// 批量清除指定题库章节（含子章节）下的全部试题
+export function clearQuestions(sectionId) {
+  return request({
+    url: '/paper/question/clear/' + sectionId,
+    method: 'delete'
+  })
+}
+
+// 一键清空整个题库（所有章节的试题）
+export function clearAllQuestions() {
+  return request({
+    url: '/paper/question/clearAll',
+    method: 'delete'
+  })
+}
+
+// 查询清除按钮可用状态所需的数量（allCount 全库、sectionCount 选中章节含子章节）
+export function clearStat(sectionId) {
+  return request({
+    url: '/paper/question/clearStat',
+    method: 'get',
+    params: { sectionId }
+  })
+}
+
 
 // 查询题库下拉树结构
 export function repoTreeSelect() {

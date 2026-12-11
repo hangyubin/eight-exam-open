@@ -51,7 +51,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 		where del_flag = '0' and parent_id = #{repoId} limit 1
     </select>
     <select id="checkRepoExistQuestion" resultType="int">
-        select count(1) from question_base where repo_id = #{repoId} and del_flag = '0'
+        select count(1) from question_base where section_id = #{repoId} and del_flag = '0'
     </select>
     <select id="selectFullRepoName" resultType="java.lang.String">
         select group_concat(t.repo_name order by t.repo_id separator '/') fullRepoName from question_repo t where find_in_set(t.repo_id,#{ancestors});

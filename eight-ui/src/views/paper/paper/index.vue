@@ -17,6 +17,16 @@
           @keyup.enter.native="handleQuery"
         />
       </el-form-item>
+      <el-form-item label="审核状态" prop="auditStatus">
+        <el-select v-model="queryParams.auditStatus" placeholder="审核状态" clearable style="width: 140px">
+          <el-option
+            v-for="dict in dict.type.paper_audit"
+            :key="dict.value"
+            :label="dict.label"
+            :value="dict.value"
+          ></el-option>
+        </el-select>
+      </el-form-item>
       <el-form-item>
         <el-button type="primary" icon="el-icon-search" size="mini" @click="handleQuery">搜索</el-button>
         <el-button icon="el-icon-refresh" size="mini" @click="resetQuery">重置</el-button>
@@ -46,6 +56,9 @@
           </div>
         </el-popover>
         <el-button  type="primary" plain icon="el-icon-plus" size="mini" v-popover:popover>新增</el-button>
+      </el-col>
+      <el-col :span="1.5">
+        <el-button type="warning" icon="el-icon-question" size="mini" class="guide-btn" @click="guideVisible = true">组卷说明</el-button>
       </el-col>
       <el-col :span="1.5">
         <el-button
@@ -79,6 +92,14 @@
           @click="handleExport"
           v-hasPermi="['paper:paper:export']"
         >导出</el-button>
+      </el-col>
+      <el-col :span="1.5">
+        <el-button
+          type="primary"
+          icon="el-icon-collection-tags"
+          size="mini"
+          @click="goFrontHall"
+        >前台大厅</el-button>
       </el-col>
       <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
     </el-row>
@@ -114,12 +135,26 @@
           <dict-tag :options="dict.type.paper_status" :value="scope.row.status"/>
         </template>
       </el-table-column>
+      <el-table-column label="审核状态" align="center" prop="auditStatus" width="100">
+        <template slot-scope="scope">
+          <el-tooltip
+            v-if="scope.row.auditStatus=='2' && scope.row.auditRemark"
+            :content="scope.row.auditRemark"
+            placement="top"
+          >
+            <dict-tag :options="dict.type.paper_audit" :value="scope.row.auditStatus"/>
+          </el-tooltip>
+          <dict-tag v-else :options="dict.type.paper_audit" :value="scope.row.auditStatus"/>
+        </template>
+      </el-table-column>
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template slot-scope="scope">
           <el-button v-if="scope.row.status!='1'&&scope.row.status!='2'"
             size="mini"
             type="text"
             icon="el-icon-circle-check"
+            :disabled="scope.row.auditStatus!='1'"
+            :title="scope.row.auditStatus!='1' ? '试卷未通过审题审核' : ''"
             @click="changeStatus(scope.row,'1')"
             v-hasPermi="['paper:paper:remove']"
           >发布</el-button>
@@ -130,6 +165,13 @@
             @click="changeStatus(scope.row,'2')"
             v-hasPermi="['paper:paper:remove']"
           >取消</el-button>
+          <el-button v-if="scope.row.status=='0'&&scope.row.auditStatus=='0'"
+            size="mini"
+            type="text"
+            icon="el-icon-finished"
+            @click="handleAudit(scope.row)"
+            v-hasPermi="['paper:paper:audit']"
+          >审核</el-button>
           <el-button v-if="scope.row.status!='1'&&scope.row.status!='2'"
             size="mini"
             type="text"
@@ -186,7 +228,7 @@
             </el-select>
             </el-form-item>
           </el-col>
-          <el-col :span="5" v-if="form.paperType==1">
+          <el-col :span="5">
             <el-form-item label="时长(分钟)" prop="duration">
               <el-input-number v-model="form.duration" :min="1"  placeholder="请输入时长"  required/>
             </el-form-item>
@@ -216,15 +258,6 @@
                 value-format="yyyy-MM-dd HH:mm:ss"
                 placeholder="请选择结束时间">
               </el-date-picker>
-            </el-form-item>
-          </el-col>
-        </el-row>
-        <el-row>
-          <el-col :span="24">
-            <el-form-item label="阅卷人" prop="grades">
-                <el-button :key="index" v-for="(grade,index) in form.gradeUsers" type="primary" plain  size="mini" @click="form.gradeUsers.splice(index,1)">{{grade.userName+'-'+grade.nickName}}<i class="el-icon-delete el-icon--right"></i></el-button>
-              
-                <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="questionGradeUsers()">添加</el-button>
             </el-form-item>
           </el-col>
         </el-row>
@@ -349,6 +382,34 @@
         @pagination="getUserList"
       />
     </el-dialog>
+    <!-- 试卷审核对话框 -->
+    <el-dialog title="试卷审核" :visible.sync="auditOpen" width="500px" append-to-body>
+      <el-form ref="auditForm" :model="auditForm" :rules="auditRules" label-width="80px">
+        <el-form-item label="试卷名称">
+          <span>{{ auditForm.paperName }}</span>
+        </el-form-item>
+        <el-form-item label="审核结果" prop="auditStatus">
+          <el-radio-group v-model="auditForm.auditStatus" @change="handleAuditTypeChange">
+            <el-radio label="1">通过</el-radio>
+            <el-radio label="2">驳回</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="审核意见" prop="auditRemark">
+          <el-input
+            v-model="auditForm.auditRemark"
+            type="textarea"
+            :rows="4"
+            maxlength="500"
+            show-word-limit
+            :placeholder="auditForm.auditStatus=='2' ? '请输入驳回原因（必填）' : '选填'"
+          />
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button type="primary" @click="submitAudit">确 定</el-button>
+        <el-button @click="auditOpen = false">取 消</el-button>
+      </div>
+    </el-dialog>
     <el-dialog
       title="导出结果"
       :visible.sync="exportDialogVisible"
@@ -358,15 +419,77 @@
         <el-button type="primary" @click="exportDialogVisible = false">确 定</el-button>
       </span>
     </el-dialog>
+    <!-- 组卷说明弹窗 -->
+    <el-dialog title="组卷与考试流程说明" :visible.sync="guideVisible" width="640px" append-to-body>
+      <div class="guide-content">
+        <div class="guide-step">
+          <div class="step-no">1</div>
+          <div class="step-body">
+            <div class="step-title">准备题库与章节</div>
+            <div class="step-desc">在「题库管理」建立题库（如：执业医师）及其章节结构；在「试题管理」录入或批量导入试题，支持单选、多选、填空、名词解释、简答、病例分析、论述、B1配伍、A3/A4、判断、影像等题型。</div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <div class="step-no">2</div>
+          <div class="step-body">
+            <div class="step-title">选择组卷方式</div>
+            <div class="step-desc">
+              <b>动态组卷</b>：每个考生进入考试时按规则实时抽题，人人题目不同，防作弊效果最好；<br>
+              <b>抽题组卷</b>：按章节、题型、难度随机抽取固定题目生成试卷，全卷一致；<br>
+              <b>手动组卷</b>：从题库中逐题挑选，适合重点考核指定知识点。
+            </div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <div class="step-no">3</div>
+          <div class="step-body">
+            <div class="step-title">选择试卷类型</div>
+            <div class="step-desc">
+              <b>固定试卷</b>：设置统一的开考时间（开始～结束），考生在时段内进入考试，按结束时间倒计时，交卷后立即查看成绩，适合全院统一时间的正式考核；<br>
+              <b>时段试卷</b>：同样设置开始/结束时间，考生在时段内作答，区别是交卷后不立即跳转成绩页，适合分批开考、考试时段结束后再统一查看成绩；<br>
+              <b>任务试卷</b>：不设考试时间窗口，也无结束时间倒计时，考生被分配后可随时作答，交卷后立即查看成绩，适合日常学习任务、课后练习。
+            </div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <div class="step-no">4</div>
+          <div class="step-body">
+            <div class="step-title">发布考试</div>
+            <div class="step-desc">设置试卷名称、考试时间（开始/结束）、考试时长、考生范围（部门/人员）、防作弊切屏次数上限等。发布后考生在「考试大厅」可见。</div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <div class="step-no">5</div>
+          <div class="step-body">
+            <div class="step-title">考生参加考试</div>
+            <div class="step-desc">考生在「考试大厅」进入考试，支持暂存；切屏超限时系统自动强制收卷。监考与强制收卷/退回重答请到「考务管理 → 考试管理」操作。</div>
+          </div>
+        </div>
+        <div class="guide-step">
+          <div class="step-no">6</div>
+          <div class="step-body">
+            <div class="step-title">判分与成绩</div>
+            <div class="step-desc">交卷后系统自动判分：客观题（单选/多选/判断等）即时出分；主观题由阅卷人评分。成绩可在「考务管理-考试记录」查看并导出，同时计入首页排名统计。</div>
+          </div>
+        </div>
+        <div class="guide-tip">
+          <i class="el-icon-info"></i> 建议：考核重要考试优先使用「动态组卷」，日常练习使用「抽题组卷」。
+        </div>
+      </div>
+      <span slot="footer" class="dialog-footer">
+        <el-button type="primary" @click="guideVisible = false">我知道了</el-button>
+      </span>
+    </el-dialog>
   </div>
 </template>
 
 <script>
-import { listPaper, getPaper, delPaper, createPaper, updatePaper, editPaper, exportPapers,exportMonitor,copyPaper } from "@/api/paper/paper";
+import { listPaper, getPaper, delPaper, createPaper, updatePaper, editPaper, auditPaper, exportPapers,exportMonitor,copyPaper } from "@/api/paper/paper";
 import { listQuestion, getQuestion } from "@/api/paper/question";
 import {  deptTreeSelect } from "@/api/system/user";
 import {  allocatedUserList } from "@/api/system/role";
 import { listDept } from "@/api/system/dept";
+import { safeHtml } from "@/utils/safeHtml";
 import Treeselect from "@riophae/vue-treeselect";
 import QuestionInfo from "../question/questionInfo";
 import "@riophae/vue-treeselect/dist/vue-treeselect.css";
@@ -374,11 +497,15 @@ import "@riophae/vue-treeselect/dist/vue-treeselect.css";
 export default {
   name: "Paper",
   components: { Treeselect,QuestionInfo },
-  dicts: ['question_type','paper_status','paper_type','question_level','paper_compose'],
+  dicts: ['question_type','paper_status','paper_type','question_level','paper_compose','paper_audit','grade_status'],
   data() {
     return {
       // 遮罩层
       loading: true,
+      // 组卷说明弹窗
+      guideVisible: false,
+      // 列表刷新标记（保存组卷后返回列表时按时间戳触发刷新）
+      uniqueId: "",
       // 选中数组
       ids: [],
       // 非单个禁用
@@ -413,6 +540,28 @@ export default {
       exportDialogVisible: false,
       exportResult: '',
       timerId: null,
+      // 试卷审核弹窗
+      auditOpen: false,
+      auditForm: {
+        id: null,
+        paperName: "",
+        auditStatus: "1",
+        auditRemark: ""
+      },
+      auditRules: {
+        auditStatus: [
+          { required: true, message: "请选择审核结果", trigger: "change" }
+        ],
+        auditRemark: [
+          { validator: (rule, value, callback) => {
+              if (this.auditForm.auditStatus == '2' && !value) {
+                callback(new Error("驳回时必须填写审核意见"));
+              } else {
+                callback();
+              }
+            }, trigger: "blur" }
+        ]
+      },
       // 查询参数
       queryParams: {
         pageNum: 1,
@@ -422,12 +571,13 @@ export default {
         paperName: null,
         beginTime: null,
         endTime: null,
-        duration: null,
+        duration: 60,
         paperScore: null,
         status: null,
         paperType: null,
         composeType: null,
         grades: null,
+        auditStatus: null,
       },
       // 查询参数
       queryQuestionParams: {
@@ -458,13 +608,31 @@ export default {
         paperType: [
           { required: true, message: "试卷类型不能为空", trigger: "blur" }
         ],
+        duration: [
+          { required: true, message: "考试时长不能为空", trigger: "blur" }
+        ],
       }
     };
   },
   created() {
+    this.uniqueId = this.$route.query.t;
     this.getList();
   },
+  activated() {
+    const time = this.$route.query.t;
+    if (time != null && time != this.uniqueId) {
+      this.uniqueId = time;
+      this.getList();
+    }
+  },
+  beforeDestroy() {
+    this.stopExportTimer()
+  },
   methods: {
+    /** 前往前台考试大厅（考生端） */
+    goFrontHall() {
+      this.$router.push('/portal/list')
+    },
     /** 查询考试试卷列表 */
     getList() {
       this.loading = true;
@@ -528,7 +696,7 @@ export default {
         paperName: null,
         beginTime: null,
         endTime: null,
-        duration: null,
+        duration: 60,
         paperScore: null,
         status: null,
         paperType: null,
@@ -634,9 +802,49 @@ export default {
     },
     // 修改考试状态
     changeStatus(row,status){
+      if(status == '1' && row.auditStatus != '1'){
+        this.$modal.msgError("试卷未通过审题审核，不能发布");
+        return;
+      }
       const id = row.id || this.ids
       editPaper({id:id,status:status}).then(response => {
         this.getList();
+      });
+    },
+    // 打开试卷审核弹窗
+    handleAudit(row) {
+      this.auditForm = {
+        id: row.id,
+        paperName: row.paperName,
+        auditStatus: "1",
+        auditRemark: ""
+      };
+      this.auditOpen = true;
+      this.$nextTick(() => {
+        this.$refs.auditForm && this.$refs.auditForm.clearValidate();
+      });
+    },
+    // 切换审核结果时重新校验意见必填
+    handleAuditTypeChange() {
+      this.$nextTick(() => {
+        this.$refs.auditForm && this.$refs.auditForm.validateField("auditRemark");
+      });
+    },
+    // 提交试卷审核
+    submitAudit() {
+      this.$refs["auditForm"].validate(valid => {
+        if (!valid) {
+          return;
+        }
+        auditPaper({
+          id: this.auditForm.id,
+          auditStatus: this.auditForm.auditStatus,
+          auditRemark: this.auditForm.auditStatus == '2' ? this.auditForm.auditRemark : ""
+        }).then(response => {
+          this.$modal.msgSuccess("审核完成");
+          this.auditOpen = false;
+          this.getList();
+        });
       });
     },
     // 复制试卷
@@ -716,28 +924,49 @@ export default {
     },
     /** 导出按钮操作 */
     handleExport() {
-      if(this.multiple){
-        this.$modal.msgError('未勾选需要导出的考试！')
-      }else{
-        const ids = this.ids;
-        const that = this;
-        exportPapers(ids).then(response => {
-          that.timerId = setTimeout(function () {
-          that.exportMonitorResult(response.msg)
-        }, 1000);
-        });
+      if (this.multiple) {
+        this.$modal.msgError('请勾选需要导出的考试！')
+        return
       }
-      // this.download('paper/paper/export', {
-      //   ...this.queryParams
-      // }, `paper_${new Date().getTime()}.xlsx`)
+      if (this.ids.length !== 1) {
+        this.$modal.msgError('导出仅支持单个考试，请只勾选一份试卷')
+        return
+      }
+      const that = this
+      this.stopExportTimer()
+      this.exportResult = '<div style="padding:10px 20px 0;">正在创建导出任务...</div>'
+      this.exportDialogVisible = true
+      exportPapers(this.ids[0]).then(response => {
+        const uuid = response.msg
+        if (!uuid) {
+          that.exportResult = '<div style="padding:10px 20px 0;color:#f56c6c;">导出任务创建失败，请重试</div>'
+          return
+        }
+        that.exportMonitorResult(uuid)
+        that.timerId = setInterval(function () {
+          that.exportMonitorResult(uuid)
+        }, 1500)
+      })
+    },
+    stopExportTimer() {
+      if (this.timerId) {
+        clearInterval(this.timerId)
+        this.timerId = null
+      }
     },
     exportMonitorResult(uuid){
       exportMonitor(uuid).then(response => {
-        this.exportResult = "<div style='overflow: auto;overflow-x: hidden;max-height: 70vh;padding: 10px 20px 0;'>" + response.data.result + "</div>";
-        if(response.data.status=="1"){
-          clearInterval(this.timerId)
+        const data = response.data || {}
+        this.exportResult = "<div style='overflow: auto;overflow-x: hidden;max-height: 70vh;padding: 10px 20px 0;'>" + safeHtml(data.result) + "</div>";
+        // status: 0处理中 1完成 2失败
+        if (data.status === '1') {
+          this.stopExportTimer()
           this.download('/paper/paper/downLoadExport/' + uuid, {}, `exam_${new Date().getTime()}.zip`)
+        } else if (data.status === '2') {
+          this.stopExportTimer()
         }
+      }).catch(() => {
+        this.stopExportTimer()
       });
     },
     /** 查询部门下拉树结构 */
@@ -790,6 +1019,7 @@ export default {
     },
     questionRemove(questions,index){
       questions.splice(index,1)
+      this.changeQuestionScore();
     },
     /** 添加或删除试题 */
     paperEditQuestion(row,selected) {
@@ -815,9 +1045,11 @@ export default {
           }
           groups.forEach((group,index)=>{
             if(index==this.groupIndex){
+              quesion.score = group.defaultScore || 0;
               group.questions.push(quesion)
             }
-          })  
+          })
+          this.changeQuestionScore();
         });
       }else{
         groups.forEach(group=>{
@@ -826,9 +1058,64 @@ export default {
               group.questions.splice(index,1);
             }
           });
-        });  
+        });
+        this.changeQuestionScore();  
       }
     },     
   }
 };
 </script>
+
+<style lang="scss" scoped>
+/* 组卷说明按钮：高亮呼吸动效 */
+.guide-btn {
+  animation: guide-glow 2s ease-in-out infinite;
+}
+@keyframes guide-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(230, 162, 60, .55); }
+  50% { box-shadow: 0 0 10px 3px rgba(230, 162, 60, .55); }
+}
+
+.guide-content {
+  .guide-step {
+    display: flex;
+    margin-bottom: 16px;
+
+    .step-no {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      line-height: 28px;
+      text-align: center;
+      border-radius: 50%;
+      background: #1a7f64;
+      color: #fff;
+      font-weight: bold;
+      margin-right: 12px;
+      margin-top: 2px;
+    }
+    .step-body {
+      flex: 1;
+      .step-title {
+        font-weight: bold;
+        color: #303133;
+        margin-bottom: 4px;
+      }
+      .step-desc {
+        font-size: 13px;
+        color: #606266;
+        line-height: 1.8;
+      }
+    }
+  }
+  .guide-tip {
+    background: #fdf6ec;
+    border: 1px solid #faecd8;
+    border-radius: 6px;
+    color: #b88230;
+    font-size: 13px;
+    padding: 10px 12px;
+    i { margin-right: 4px; }
+  }
+}
+</style>

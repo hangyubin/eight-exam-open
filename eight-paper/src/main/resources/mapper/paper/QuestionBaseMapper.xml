@@ -11,6 +11,8 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <result property="questionType"    column="question_type"    />
         <result property="repoId"    column="repo_id"    />
         <result property="sectionId"    column="section_id"    />
+        <result property="repoName"    column="repoName"    />
+        <result property="sectionName"    column="sectionName"    />
         <result property="level"    column="level"    />
         <result property="delFlag"    column="del_flag"    />
         <result property="createBy"    column="create_by"    />
@@ -45,10 +47,15 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 
     <select id="selectQuestionBaseList" parameterType="QuestionListBody" resultMap="QuestionListResult">
         select a.id, a.dept_id, a.version_no, a.question_type, a.repo_id, a.section_id, a.level, a.del_flag,b.title,b.content, a.create_by, a.create_time, a.update_by, a.update_time,b.inner_text,
-        c.repo_name sectionName,(select r.repo_name from question_repo r where a.repo_id=r.repo_id) repoName,dept_name deptName
-        from question_base a,question_version b,question_repo c,sys_dept d
+        c.repo_name sectionName,
+        (select r.repo_name from question_repo r where r.repo_id = if(c.parent_id=0, c.repo_id, cast(substring_index(substring_index(c.ancestors, ',', 2), ',', -1) as unsigned))) repoName,
+        (select d2.dept_name from sys_dept d2 where d2.dept_id = if(d.parent_id=0, d.dept_id, substring_index(substring_index(d.ancestors, ',', 2), ',', -1))) deptName
+        from question_base a
+        inner join question_version b on a.id=b.base_id and a.version_no=b.version_no
+        left join question_repo c on a.section_id=c.repo_id
+        left join sys_dept d on a.dept_id=d.dept_id
         <where>
-            a.id=b.base_id and a.version_no=b.version_no and a.del_flag='0'  and a.section_id=c.repo_id and a.dept_id=d.dept_id
+            a.del_flag='0'
             <if test="deptId != null "> and a.dept_id = #{deptId}</if>
             <if test="versionNo != null "> and a.version_no = #{versionNo}</if>
             <if test="questionType != null  and questionType != ''"> and a.question_type = #{questionType}</if>
@@ -57,12 +64,21 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             <if test="level != null  and level != ''"> and level = #{level}</if>
             <if test="title != null  and title != ''"> and inner_text like concat('%', #{title}, '%')</if>
         </where>
-        order by a.id desc
+        <choose>
+            <when test="random != null and random">order by rand()</when>
+            <otherwise>order by a.id desc</otherwise>
+        </choose>
+        <if test="limit != null">limit #{limit}</if>
     </select>
-    
+
     <select id="selectQuestionBaseById" parameterType="Integer" resultMap="QuestionBaseResult">
-        <include refid="selectQuestionBaseVo"/>
-        where id = #{id}
+        select a.id, a.dept_id, a.version_no, a.question_type, a.repo_id, a.section_id, a.level, a.del_flag,
+        a.create_by, a.create_time, a.update_by, a.update_time,
+        c.repo_name sectionName,
+        (select r.repo_name from question_repo r where r.repo_id = if(c.parent_id=0, c.repo_id, cast(substring_index(substring_index(c.ancestors, ',', 2), ',', -1) as unsigned))) repoName
+        from question_base a
+        left join question_repo c on a.section_id = c.repo_id
+        where a.id = #{id}
     </select>
     <select id="selectQuestionBaseListRandom" resultMap="QuestionBaseResult">
         select  * from (
@@ -86,6 +102,28 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             </if>
         </where>
         order by rand() limit #{questionAmount}
+    </select>
+    <select id="countQuestionBaseListRandom" resultType="int">
+        select count(*) from (
+            select a.*,b.ancestors from question_base a,question_repo b where a.section_id=b.repo_id and a.del_flag='0' and question_type = #{questionType} and
+            a.section_id in
+            <foreach item="id" collection="sectionList" open="(" separator="," close=")">
+                #{id}
+            </foreach>
+            union
+            select a.*,b.ancestors from question_base a,question_repo b where a.section_id=b.repo_id and a.del_flag='0' and question_type = #{questionType} and
+            <foreach item="id" collection="sectionList" open="(" separator="or" close=")">
+                find_in_set(#{id},b.ancestors)
+            </foreach>
+        ) q
+        <where>
+            <if test="levelList != null and levelList.length>0">
+                level in
+                <foreach item="id" collection="levelList" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+        </where>
     </select>
     <select id="selectQuestionBaseListByIds" resultMap="QuestionBaseResult">
         <include refid="selectQuestionBaseVo"/>
@@ -153,4 +191,23 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
             #{id}
         </foreach>
     </delete>
+
+    <update id="clearQuestionsBySectionId" parameterType="Integer">
+        update question_base set del_flag='1' where del_flag='0' and section_id in
+        (select repo_id from question_repo where repo_id = #{sectionId} or find_in_set(#{sectionId}, ancestors))
+    </update>
+
+    <update id="clearAllQuestions">
+        update question_base set del_flag='1' where del_flag='0'
+    </update>
+
+    <select id="countQuestionsBySectionId" parameterType="Integer" resultType="int">
+        select count(*) from question_base a,question_repo c
+        where a.del_flag='0' and a.section_id=c.repo_id
+        and (c.repo_id = #{sectionId} or find_in_set(#{sectionId}, c.ancestors))
+    </select>
+
+    <select id="countAllQuestions" resultType="int">
+        select count(*) from question_base where del_flag='0'
+    </select>
 </mapper>

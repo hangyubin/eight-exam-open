@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
-    <!-- 日志存放路径 -->
-	<property name="log.path" value="/home/eight/logs" />
+    <!-- 日志存放路径：优先取启动参数 -Dlog.path（安装向导/install.sh 自动传部署目录/logs），
+         未传时用相对路径 logs（相对 JVM 工作目录），绝不写死开发机绝对路径，
+         否则在服务器上会因父目录不存在/无权限导致 Logback 初始化失败 -->
+	<property name="log.path" value="${log.path:-logs}" />
     <!-- 日志输出格式 -->
 	<property name="log.pattern" value="%d{HH:mm:ss.SSS} [%thread] %-5level %logger{20} - [%method,%line] - %msg%n" />
 
-	<!-- 控制台输出 -->
+	<!-- 控制台输出（显式 UTF-8：服务器 LANG 丢失/非 UTF-8 locale 时防止中文日志乱码） -->
 	<appender name="console" class="ch.qos.logback.core.ConsoleAppender">
 		<encoder>
+			<charset>UTF-8</charset>
 			<pattern>${log.pattern}</pattern>
 		</encoder>
 	</appender>
@@ -23,6 +26,7 @@
 			<maxHistory>60</maxHistory>
 		</rollingPolicy>
 		<encoder>
+			<charset>UTF-8</charset>
 			<pattern>${log.pattern}</pattern>
 		</encoder>
 		<filter class="ch.qos.logback.classic.filter.LevelFilter">
@@ -45,9 +49,10 @@
 			<maxHistory>60</maxHistory>
         </rollingPolicy>
         <encoder>
-            <pattern>${log.pattern}</pattern>
-        </encoder>
-        <filter class="ch.qos.logback.classic.filter.LevelFilter">
+			<charset>UTF-8</charset>
+			<pattern>${log.pattern}</pattern>
+		</encoder>
+		<filter class="ch.qos.logback.classic.filter.LevelFilter">
             <!-- 过滤的级别 -->
             <level>ERROR</level>
 			<!-- 匹配时的操作：接收（记录） -->
@@ -67,10 +72,11 @@
             <maxHistory>60</maxHistory>
         </rollingPolicy>
         <encoder>
+            <charset>UTF-8</charset>
             <pattern>${log.pattern}</pattern>
         </encoder>
     </appender>
-	
+
 	<!-- 系统模块日志级别控制  -->
 	<logger name="com.eight" level="info" />
 	<!-- Spring日志级别控制  -->

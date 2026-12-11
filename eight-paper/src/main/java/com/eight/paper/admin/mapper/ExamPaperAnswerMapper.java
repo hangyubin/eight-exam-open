@@ -46,6 +46,13 @@ public interface ExamPaperAnswerMapper
     BigDecimal sumExamineeScore(Integer examineeId);
 
     /**
+     * 统计该考生尚未人工阅卷(mark=0)的答题明细数量
+     * @param examineeId 答卷id
+     * @return 未阅卷数量
+     */
+    Integer countUnmarked(Integer examineeId);
+
+    /**
      * 获取该试卷所有考生答题、得分、阅卷等信息
      * @param id
      * @return

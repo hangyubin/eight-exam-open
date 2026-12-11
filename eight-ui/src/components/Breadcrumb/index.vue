@@ -1,7 +1,7 @@
 <template>
   <el-breadcrumb class="app-breadcrumb" separator="/">
     <transition-group name="breadcrumb">
-      <el-breadcrumb-item v-for="(item,index) in levelList" :key="item.path">
+      <el-breadcrumb-item v-for="(item,index) in levelList" :key="item.path + '_' + index">
         <span v-if="item.redirect === 'noRedirect' || index == levelList.length - 1" class="no-redirect">{{ item.meta.title }}</span>
         <a v-else @click.prevent="handleLink(item)">{{ item.meta.title }}</a>
       </el-breadcrumb-item>
@@ -35,13 +35,22 @@ export default {
       const first = matched[0]
 
       if (!this.isDashboard(first)) {
-        matched = [{ path: '/index', meta: { title: '首页' }}].concat(matched)
+        // 首页菜单已移除，/index 路由不存在；指向真实的系统概况页，
+        // 若当前角色没有该菜单，路由守卫会改投其第一个可访问菜单
+        matched = [{ path: '/system/home', meta: { title: '首页' }}].concat(matched)
       }
 
       this.levelList = matched.filter(item => item.meta && item.meta.title && item.meta.breadcrumb !== false)
     },
     isDashboard(route) {
-      const name = route && route.name
+      if (!route) {
+        return false
+      }
+      // 系统概况页即当前首页：不再叠加「首页」层级
+      if (route.path === '/system/home') {
+        return true
+      }
+      const name = route.name
       if (!name) {
         return false
       }

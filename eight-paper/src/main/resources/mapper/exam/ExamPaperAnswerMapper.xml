@@ -25,6 +25,9 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     <select id="sumExamineeScore" resultType="java.math.BigDecimal">
         select sum(score) from exam_paper_answer where examinee_id = #{examineeId}
     </select>
+    <select id="countUnmarked" resultType="java.lang.Integer">
+        select count(*) from exam_paper_answer where examinee_id = #{examineeId} and (mark is null or mark = 0)
+    </select>
     <select id="selectExamineeAnswers" resultType="com.eight.paper.admin.domain.model.ExamineeAnswer">
         select examinee_id,version_id,seq_no,answer,correct,score,remark from exam_paper_answer a,exam_paper_examinee b where a.examinee_id=b.id
         and b.paper_id=#{id} order by version_id,seq_no;
@@ -46,7 +49,7 @@ PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         <trim prefix="SET" suffixOverrides=",">
             <if test="correct != null">correct = #{correct},</if>
             <if test="score != null">score = #{score},</if>
-            <if test="mark != null">remark = #{mark},</if>
+            <if test="mark != null">mark = #{mark},</if>
         </trim>
         where examinee_id = #{examineeId} and  paper_question_id = #{paperQuestionId} and seq_no = #{seqNo}
     </update>

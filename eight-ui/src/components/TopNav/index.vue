@@ -34,7 +34,7 @@
 import { constantRoutes } from "@/router";
 
 // 隐藏侧边栏路由
-const hideList = ['/index', '/user/profile'];
+const hideList = ['/system/home', '/user/profile'];
 
 export default {
   data() {

@@ -1,15 +1,18 @@
-# 数据源配置
+# ============================================================
+# dev 环境配置 —— 敏感信息全部通过环境变量注入
+# 生产环境请使用 application-prod.yml 或外部环境变量覆盖
+# ============================================================
 spring:
     # redis 配置
     redis:
         # 地址
-        host: 127.0.0.1
+        host: ${REDIS_HOST:127.0.0.1}
         # 端口，默认为6379
-        port: 6379
+        port: ${REDIS_PORT:6379}
         # 数据库索引
-        database: 0
-        # 密码
-        password:
+        database: ${REDIS_DATABASE:0}
+        # 密码（默认空，生产通过 REDIS_PASSWORD 环境变量注入）
+        password: ${REDIS_PASSWORD:}
         # 连接超时时间
         timeout: 10s
         lettuce:
@@ -28,16 +31,17 @@ spring:
         druid:
             # 主库数据源
             master:
-                url: jdbc:mysql://127.0.0.1:3306/eight-exam?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=true&serverTimezone=GMT%2B8
-                username: root
-                password: pwd
+                url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:eight-exam}?useUnicode=true&characterEncoding=utf8&zeroDateTimeBehavior=convertToNull&useSSL=false&serverTimezone=GMT%2B8
+                username: ${DB_USERNAME:root}
+                # **数据库密码 —— 必须通过 DB_PASSWORD 环境变量注入**
+                password: ${DB_PASSWORD:}
             # 从库数据源
             slave:
                 # 从数据源开关/默认关闭
                 enabled: false
-                url: 
-                username: 
-                password: 
+                url:
+                username:
+                password:
             # 初始连接数
             initialSize: 5
             # 最小连接池数量
@@ -61,16 +65,17 @@ spring:
             testWhileIdle: true
             testOnBorrow: false
             testOnReturn: false
-            webStatFilter: 
+            webStatFilter:
                 enabled: true
             statViewServlet:
-                enabled: true
-                # 设置白名单，不填则允许所有访问
-                allow:
+                # 默认关闭控制台，防止未授权访问；需要时通过 DRUID_ENABLED=true 开启
+                enabled: ${DRUID_ENABLED:false}
+                # 白名单：默认仅允许本机访问，生产环境限制为内网 IP
+                allow: ${DRUID_ALLOW:127.0.0.1}
                 url-pattern: /druid/*
-                # 控制台管理用户名和密码
-                login-username: eight
-                login-password: 123456
+                # 控制台管理用户名和密码（生产必须通过环境变量注入）
+                login-username: ${DRUID_USERNAME:eight}
+                login-password: ${DRUID_PASSWORD:}
             filter:
                 stat:
                     enabled: true

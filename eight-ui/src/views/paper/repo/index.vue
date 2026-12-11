@@ -82,7 +82,7 @@
             @click="handleAdd(scope.row)"
             v-hasPermi="['paper:repo:add']"
           >新增</el-button>
-          <el-button  v-if="scope.row.parentId != 0"
+          <el-button
             size="mini"
             type="text"
             icon="el-icon-delete"

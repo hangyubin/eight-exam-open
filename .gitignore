@@ -1,4 +1,9 @@
 ######################################################################
+# Sensitive env files — **NEVER commit**
+scripts/backend.env
+*.local.env
+
+######################################################################
 # Build Tools
 
 .gradle
@@ -7,6 +12,18 @@
 
 target/
 !.mvn/wrapper/maven-wrapper.jar
+
+# 前端依赖与构建产物
+node_modules/
+dist/
+
+# 运行期生成目录（上传文件、日志）
+uploadPath/
+logs/
+
+# 部署包中的编译产物（保留部署脚本，排除 jar 与已编译前端）
+doc/deploy/package/backend/*.jar
+doc/deploy/package/frontend/
 
 ######################################################################
 # IDE

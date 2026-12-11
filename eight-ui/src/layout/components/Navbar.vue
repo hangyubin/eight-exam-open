@@ -102,7 +102,7 @@ export default {
         type: 'warning'
       }).then(() => {
         this.$store.dispatch('LogOut').then(() => {
-          location.href = '/index';
+          location.href = '/exam/login';
         })
       }).catch(() => {});
     }
@@ -170,6 +170,7 @@ export default {
           background: rgba(0, 0, 0, .025)
         }
       }
+
     }
 
     .avatar-container {

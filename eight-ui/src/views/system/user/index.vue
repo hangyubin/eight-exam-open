@@ -281,8 +281,8 @@
             </el-form-item>
           </el-col>
           <el-col :span="12">
-            <el-form-item label="角色">
-              <el-select v-model="form.roleIds" multiple placeholder="请选择角色">
+            <el-form-item label="角色" prop="roleId">
+              <el-select v-model="form.roleId" placeholder="请选择角色">
                 <el-option
                   v-for="item in roleOptions"
                   :key="item.roleId"
@@ -431,6 +431,9 @@ export default {
         nickName: [
           { required: true, message: "用户昵称不能为空", trigger: "blur" }
         ],
+        roleId: [
+          { required: true, message: "角色不能为空", trigger: "change" }
+        ],
         password: [
           { required: true, message: "用户密码不能为空", trigger: "blur" },
           { min: 5, max: 20, message: '用户密码长度必须介于 5 和 20 之间', trigger: 'blur' }
@@ -522,7 +525,7 @@ export default {
         status: "0",
         remark: undefined,
         postIds: [],
-        roleIds: []
+        roleId: undefined
       };
       this.resetForm("form");
     },
@@ -578,7 +581,7 @@ export default {
         this.postOptions = response.posts;
         this.roleOptions = response.roles;
         this.$set(this.form, "postIds", response.postIds);
-        this.$set(this.form, "roleIds", response.roleIds);
+        this.$set(this.form, "roleId", (response.roleIds && response.roleIds.length > 0) ? response.roleIds[0] : undefined);
         this.open = true;
         this.title = "修改用户";
         this.form.password = "";
@@ -607,6 +610,8 @@ export default {
     submitForm: function() {
       this.$refs["form"].validate(valid => {
         if (valid) {
+          // 单选角色转成后端需要的 roleIds 数组（有且仅有一个角色）
+          this.form.roleIds = this.form.roleId ? [this.form.roleId] : [];
           if (this.form.userId != undefined) {
             updateUser(this.form).then(response => {
               this.$modal.msgSuccess("修改成功");

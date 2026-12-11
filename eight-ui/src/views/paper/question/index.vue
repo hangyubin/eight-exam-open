@@ -82,10 +82,32 @@
               plain
               icon="el-icon-delete"
               size="mini"
-              :disabled="multiple"
+              :disabled="multiple || total === 0"
               @click="handleDelete"
               v-hasPermi="['paper:question:remove']"
             >删除</el-button>
+          </el-col>
+          <el-col :span="1.5">
+            <el-button
+              type="danger"
+              plain
+              icon="el-icon-delete-solid"
+              size="mini"
+              :disabled="clearSectionDisabled"
+              @click="handleClearSection"
+              v-hasPermi="['paper:question:remove']"
+            >清除章节</el-button>
+          </el-col>
+          <el-col :span="1.5">
+            <el-button
+              type="danger"
+              plain
+              icon="el-icon-warning"
+              size="mini"
+              :disabled="clearAllDisabled"
+              @click="handleClearAll"
+              v-hasPermi="['paper:question:remove']"
+            >清空题库</el-button>
           </el-col>
           <el-col :span="1.5">
             <el-button
@@ -117,19 +139,32 @@
               v-popover:popover
             >导出</el-button>
           </el-col>
+          <el-col :span="1.5">
+            <el-button
+              type="info"
+              plain
+              icon="el-icon-setting"
+              size="mini"
+              @click="handleTypeSetting"
+              v-hasPermi="['system:dict:list']"
+            >题型设置</el-button>
+          </el-col>
           <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
         </el-row>
 
         <el-table v-loading="loading" :data="questionList" @selection-change="handleSelectionChange">
           <el-table-column type="selection" width="55" align="center" />
-          <el-table-column label="编号" align="center" prop="id" />
+          <el-table-column label="编号" align="center" prop="id" sortable :sort-orders="['ascending','descending']" :default-sort="{prop:'id',order:'descending'}" />
           <el-table-column label="标题" align="center" prop="title" :show-overflow-tooltip="true">
           </el-table-column>
           <el-table-column label="最新版本号" align="center" prop="versionNo" />
-          <el-table-column label="所属机构" align="center" prop="deptName" />
           <el-table-column label="题型" align="center" prop="questionTypeName" />
-          <el-table-column label="题库" align="center" prop="repoName" />
-          <el-table-column label="章节" align="center" prop="sectionName" />
+          <el-table-column label="题库/章节" align="center" :show-overflow-tooltip="true">
+            <template slot-scope="scope">
+              <span v-if="scope.row.repoName && scope.row.sectionName && scope.row.repoName !== scope.row.sectionName">{{ scope.row.repoName }} / {{ scope.row.sectionName }}</span>
+              <span v-else>{{ scope.row.sectionName || scope.row.repoName || '未分类' }}</span>
+            </template>
+          </el-table-column>
           <el-table-column label="难度" align="center" prop="level">
             <template slot-scope="scope">
               <dict-tag :options="dict.type.question_level" :value="scope.row.level"/>
@@ -211,6 +246,8 @@
         <el-row v-if="form.questionType>=2&&form.questionType<=6">
           <el-col :span="24">
             <el-form-item label="答案" required>
+              <div v-if="form.questionType==2" class="question-option-tip">题干中的空格（连续2个及以上下划线）按顺序对应下方答案，多空题请点击「新增答案」为每个空各填一条</div>
+              <el-button type="primary" plain icon="el-icon-plus" size="mini" style="margin-bottom:8px" @click="questionOptionAdd">新增答案</el-button>
               <el-form-item :label="answer.seqCode" :key="answer.seqCode"  v-for="(answer,index) in form.answers"  label-width="50px" class="question-option-label">
                 <!-- <el-input v-model="option.seqCode"  style="width:50px;" /> -->
                 <el-input v-model="answer.answer" class="question-option-content-input">
@@ -360,19 +397,44 @@
     <el-dialog
       title="导入结果"
       :visible.sync="importDialogVisible"
-      width="40%">
-      <span v-html="importResult"></span>
+      width="40%"
+      :before-close="handleImportDialogClose">
+      <div class="import-progress-wrap">
+        <el-progress
+          type="circle"
+          :percentage="importProgress.percent"
+          :status="importProgress.finished ? (importProgress.fail > 0 ? 'exception' : 'success') : undefined"
+          :width="110"
+        ></el-progress>
+        <div class="import-progress-text">
+          <div v-if="!importProgress.finished" class="import-progress-running">
+            <i class="el-icon-loading"></i> 试题导入中，请稍候…
+          </div>
+          <div v-else-if="importProgress.fail === 0" class="import-progress-done success">
+            <i class="el-icon-circle-check"></i> 全部导入成功
+          </div>
+          <div v-else class="import-progress-done warning">
+            <i class="el-icon-warning-outline"></i> 导入完成，存在失败数据
+          </div>
+          <div class="import-progress-count">
+            共 {{ importProgress.preset }} 条 / 成功 {{ importProgress.success }} 条 / 失败 {{ importProgress.fail }} 条
+          </div>
+        </div>
+      </div>
+      <div class="import-result-detail" v-html="importResult"></div>
       <span slot="footer" class="dialog-footer">
-        <el-button type="primary" @click="importDialogVisible = false">确 定</el-button>
+        <el-button type="primary" @click="handleImportDialogClose">确 定</el-button>
       </span>
     </el-dialog>
   </div>
 </template>
 
 <script>
-import { listQuestion, getQuestion, delQuestion, editChoice, editAnswer,editB1,editA3A4,editTF,repoTreeSelect,importMonitor,exportQuestion } from "@/api/paper/question";
+import { listQuestion, getQuestion, delQuestion, clearQuestions, clearAllQuestions, clearStat, editChoice, editAnswer,editB1,editA3A4,editTF,repoTreeSelect,importMonitor,exportQuestion } from "@/api/paper/question";
 import { listRepo } from "@/api/paper/repo";
+import { listType } from "@/api/system/dict/type";
 import { getToken } from "@/utils/auth";
+import { safeHtml } from "@/utils/safeHtml";
 import Treeselect from "@riophae/vue-treeselect";
 import "@riophae/vue-treeselect/dist/vue-treeselect.css";
 
@@ -418,12 +480,25 @@ export default {
       importDialogVisible: false,
       importResult: '',
       timerId: null,
+      // 当前选中的题库节点名称（用于清空题库确认提示）
+      currentRepoName: '',
+      // 整个题库未删除的试题数量（为0时禁用「清空题库」）
+      allQuestionCount: 0,
+      // 当前选中章节（含子章节）未删除的试题数量（为0时禁用「清除章节」）
+      sectionQuestionCount: 0,
+      // 导入进度（数值型，驱动进度条动画）
+      importProgress: {
+        percent: 0,
+        preset: 0,
+        success: 0,
+        fail: 0,
+        finished: false
+      },
       options: [],
       // 查询参数
       queryParams: {
         pageNum: 1,
         pageSize: 10,
-        deptId: null,
         versionNo: null,
         questionType: null,
         repoId: null,
@@ -468,18 +543,52 @@ export default {
       this.$refs.tree.filter(val);
     }
   },
+  computed: {
+    // 未选择题库章节，或该章节（含子章节）已无试题时，禁用「清除章节」
+    clearSectionDisabled() {
+      return this.queryParams.sectionId == null || this.sectionQuestionCount === 0;
+    },
+    // 整个题库已无试题时，禁用「清空题库」
+    clearAllDisabled() {
+      return this.allQuestionCount === 0;
+    }
+  },
   created() {
     this.getList();
     this.getRepoTree();
   },
   methods: {
+    /** 题型设置：跳转「考试题型」字典数据页，可在此停用/启用某个题型（停用后全站下拉、导入、组卷自动过滤） */
+    handleTypeSetting() {
+      listType({ dictType: 'question_type' }).then(response => {
+        const type = (response.rows || [])[0];
+        if (!type) {
+          this.$message.error('未找到「考试题型」字典类型，请先在字典管理中创建');
+          return;
+        }
+        this.$router.push('/system/dict-data/index/' + type.dictId);
+      });
+    },
     /** 查询试题列表 */
     getList() {
       this.loading = true;
       listQuestion(this.queryParams).then(response => {
         this.questionList = response.rows;
         this.total = response.total;
+        // 列表刷新后清空勾选状态，避免遗留上次的勾选导致删除按钮仍可点击
+        this.ids = [];
+        this.single = true;
+        this.multiple = true;
         this.loading = false;
+        this.getClearStat();
+      });
+    },
+    /** 查询清除按钮可用状态所需的数量 */
+    getClearStat() {
+      clearStat(this.queryParams.sectionId).then(response => {
+        //接口为 AjaxResult 扩展字段，计数在响应根层级
+        this.allQuestionCount = response.allCount || 0;
+        this.sectionQuestionCount = response.sectionCount || 0;
       });
     },
      /** 转换试题题库章节数据结构 */
@@ -496,7 +605,7 @@ export default {
      /** 查询题库下拉树结构 */
      getRepoTree() {
       repoTreeSelect().then(response => {
-        this.repoOptions = response.data;
+        this.repoOptions = [{ id: -1, label: '全部题库' }, ...response.data];
       });
     },
     /** 查询题库下拉树结构 */
@@ -512,8 +621,41 @@ export default {
     },
     // 节点单击事件
     handleNodeClick(data) {
-      this.queryParams.sectionId = data.id;
+      this.queryParams.sectionId = data.id === -1 ? null : data.id;
+      this.currentRepoName = data.id === -1 ? '' : data.label;
       this.handleQuery();
+    },
+    /** 批量清除当前选中章节（含子章节）全部试题 */
+    handleClearSection() {
+      if (this.queryParams.sectionId == null) {
+        this.$modal.msgWarning('请先在左侧选择题库');
+        return;
+      }
+      const repoName = this.currentRepoName || '当前章节';
+      const sectionId = this.queryParams.sectionId;
+      this.$modal.confirm('此操作将删除【' + repoName + '】及其子章节下的全部试题，且不可恢复！是否继续？', '危险操作', {
+        confirmButtonText: '确认清除',
+        cancelButtonText: '取消',
+        type: 'error'
+      }).then(() => {
+        return clearQuestions(sectionId);
+      }).then((response) => {
+        this.getList();
+        this.$modal.msgSuccess('已清除 ' + (response.data || 0) + ' 道试题');
+      }).catch(() => {});
+    },
+    /** 一键清空整个题库（所有章节的试题） */
+    handleClearAll() {
+      this.$modal.confirm('此操作将删除题库中所有章节的全部试题，且不可恢复！是否继续？', '高危操作', {
+        confirmButtonText: '确认清空',
+        cancelButtonText: '取消',
+        type: 'error'
+      }).then(() => {
+        return clearAllQuestions();
+      }).then((response) => {
+        this.getList();
+        this.$modal.msgSuccess('已清空 ' + (response.data || 0) + ' 道试题');
+      }).catch(() => {});
     },
     // 取消按钮
     cancel() {
@@ -704,10 +846,7 @@ export default {
     },
     /** 下载模板操作 */
     importTemplate() {
-      let a = document.createElement('a');
-      a.href = `/static/questionTemplate.xlsx`;
-      a.download = '试题导入模板.xlsx';
-      a.click();
+      this.download('paper/question/importTemplate', {}, `试题导入模板_${new Date().getTime()}.xlsx`)
     },
     // 文件上传中处理
     handleFileUploadProgress(event, file, fileList) {
@@ -715,24 +854,62 @@ export default {
     },
     // 文件上传成功处理
     handleFileSuccess(response, file, fileList) {
-      this.upload.open = false;
       this.upload.isUploading = false;
       this.$refs.upload.clearFiles();
+      // 前置校验失败（如题库章节不存在）：响应 code 非 200，msg 是错误原因而非任务 uuid，
+      // 直接提示原因并终止，避免把错误文本当 uuid 去轮询进度接口导致 404
+      if (!response || response.code !== 200) {
+        this.upload.open = false;
+        const reason = (response && response.msg) ? String(response.msg).replace(/<br\s*\/?>/gi, '；') : '导入失败';
+        this.$message.error(reason);
+        return;
+      }
+      this.upload.open = false;
+      // 重置进度状态并打开进度对话框
+      this.importProgress = { percent: 0, preset: 0, success: 0, fail: 0, finished: false };
+      this.importResult = '';
       this.importDialogVisible = true;
-      this.importResult = "<div style='overflow: auto;overflow-x: hidden;max-height: 70vh;padding: 10px 20px 0;'>试题导入中...</div>";
+      const uuid = response.msg;
       const that = this;
-      this.timerId = setTimeout(function () {
-          that.importMonitorResult(response.msg)
+      // 立即查询一次，随后每秒轮询直至导入完成
+      that.importMonitorResult(uuid);
+      this.clearImportTimer();
+      this.timerId = setInterval(function () {
+          that.importMonitorResult(uuid)
         }, 1000);
     },
     importMonitorResult(uuid){
       importMonitor(uuid).then(response => {
-        this.importResult = "<div style='overflow: auto;overflow-x: hidden;max-height: 70vh;padding: 10px 20px 0;'>" + response.data.result + "</div>";
+        const data = response.data || {};
+        // 更新数值进度（后端新增字段，驱动进度条动画）
+        const preset = data.presetAmount || 0;
+        const success = data.successAmount || 0;
+        const fail = data.failAmount || 0;
+        this.importProgress.preset = preset;
+        this.importProgress.success = success;
+        this.importProgress.fail = fail;
+        this.importProgress.percent = preset > 0 ? Math.min(100, Math.round((success + fail) / preset * 100)) : 0;
+        // 保留原有文本结果展示
+        this.importResult = "<div style='overflow: auto;overflow-x: hidden;max-height: 40vh;padding: 10px 20px 0;'>" + safeHtml(data.result) + "</div>";
         this.getList();
-        if(response.data.status=="1"){
-          clearInterval(this.timerId)
+        if(data.status=="1"){
+          this.importProgress.finished = true;
+          this.importProgress.percent = 100;
+          this.clearImportTimer();
         }
       });
+    },
+    // 关闭导入进度对话框，停止轮询
+    handleImportDialogClose() {
+      this.importDialogVisible = false;
+      this.clearImportTimer();
+    },
+    clearImportTimer() {
+      if (this.timerId) {
+        clearInterval(this.timerId);
+        clearTimeout(this.timerId);
+        this.timerId = null;
+      }
     },
     // 提交上传文件
     submitFileForm() {
@@ -771,15 +948,16 @@ export default {
         options.push({ seqCode: nexSeqCode, content: '',checked: false,answerFlag: '0' })
       }
       if(this.form.questionType>="2"&&this.form.questionType<="6"){
+        if(!Array.isArray(this.form.answers)){
+          this.$set(this.form, 'answers', [])
+        }
         let answers = this.form.answers
         let nexSeqCode = '1'
-        if (answers!=null&&answers.length > 0) {
+        if (answers.length > 0) {
           let last = answers[answers.length - 1]
           nexSeqCode = String.fromCharCode(last.seqCode.charCodeAt() + 1)
-        } else {
-          answers = []
         }
-        answers.push({ seqCode: nexSeqCode,  answer: '1'})
+        answers.push({ seqCode: nexSeqCode,  answer: ''})
       }
     },
     questionA3A4OptionAdd(options) {
@@ -836,6 +1014,56 @@ export default {
       this.openEditor = false;
       this.editorObject[this.param] = this.editorValue
     }
+  },
+  beforeDestroy() {
+    // 页面销毁时停止导入进度轮询
+    this.clearImportTimer();
   }
 };
 </script>
+
+<style scoped>
+/* 导入进度：环形进度条 + 状态文案横向排布 */
+.import-progress-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 8px 0 4px;
+}
+.import-progress-text {
+  min-width: 200px;
+}
+.import-progress-running {
+  font-size: 15px;
+  color: #409eff;
+  margin-bottom: 8px;
+}
+.import-progress-done {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.import-progress-done.success {
+  color: #67c23a;
+}
+.import-progress-done.warning {
+  color: #e6a23c;
+}
+.import-progress-count {
+  font-size: 13px;
+  color: #909399;
+}
+.import-result-detail {
+  margin-top: 12px;
+  border-top: 1px dashed #ebeef5;
+  padding-top: 8px;
+}
+/* 填空题答案录入提示 */
+.question-option-tip {
+  font-size: 12px;
+  color: #909399;
+  line-height: 20px;
+  margin-bottom: 6px;
+}
+</style>

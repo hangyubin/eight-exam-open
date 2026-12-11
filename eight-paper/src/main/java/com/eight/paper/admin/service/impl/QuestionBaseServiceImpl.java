@@ -47,7 +47,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -74,6 +77,14 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
     private ThreadPoolTaskExecutor threadPoolTaskExecutor;
     @Autowired
     private RedisCache redisCache;
+    @Autowired
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+    private org.springframework.transaction.support.TransactionTemplate transactionTemplate;
+
+    @javax.annotation.PostConstruct
+    public void initTransactionTemplate() {
+        this.transactionTemplate = new org.springframework.transaction.support.TransactionTemplate(transactionManager);
+    }
 
     /**
      * 查询试题管理
@@ -186,6 +197,10 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             body.setSubScores(subScores);
             body.setPaperQuestionId(paperQuestionId);
             if(AnswerShowTypeEnum.False.getCode().equals(type)) {
+                // 考试场景：选项缺失时给出明确错误（而非静默空白导致考生无法作答）
+                if (body.getOptions() == null || body.getOptions().isEmpty()) {
+                    throw new ServiceException(String.format("题目「%s」的选项数据缺失，无法作答，请管理员在题库中重新维护该题", version.getTitle()));
+                }
                 body.getOptions().stream().forEach(option -> {
                     option.setAnswerFlag(false);
                 });
@@ -199,6 +214,21 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             body.setScore(score);
             body.setSubScores(subScores);
             body.setPaperQuestionId(paperQuestionId);
+            //填空题：题干中的空格（连续2个及以上下划线）存在但题库未维护对应答案时，按空的数量补齐答案条目，
+            //保证考生可在题干每个空格处作答，且交卷判分时与提交答案数量一致（补出的空答案为空，判分按错误处理）；
+            //题干未写空时兜底 1 个作答项，避免题目无处作答
+            if (GapFilling.getCode().equals(questionType)) {
+                if (body.getAnswers() == null) {
+                    body.setAnswers(new ArrayList<>());
+                }
+                int needAnswerCount = Math.max(1, countBlank(body.getTitle()));
+                while (body.getAnswers().size() < needAnswerCount) {
+                    QuestionAnswer blankAnswer = new QuestionAnswer();
+                    blankAnswer.setSeqCode((body.getAnswers().size() + 1) + "");
+                    blankAnswer.setAnswer("");
+                    body.getAnswers().add(blankAnswer);
+                }
+            }
             if(AnswerShowTypeEnum.False.getCode().equals(type)) {
                 body.getAnswers().forEach(answer -> {
                     answer.setAnswer("");
@@ -229,6 +259,9 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             body.setScore(score);
             body.setSubScores(subScores);
             body.setPaperQuestionId(paperQuestionId);
+            if (body.getChoices() == null) {
+                body.setChoices(new ArrayList<>());
+            }
             if(AnswerShowTypeEnum.False.getCode().equals(type)) {
                 body.getChoices().forEach(choice -> {
                     choice.setAnswer("");
@@ -259,6 +292,26 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             body.setScore(score);
             body.setSubScores(subScores);
             body.setPaperQuestionId(paperQuestionId);
+            if (body.getQuestions() == null) {
+                body.setQuestions(new ArrayList<>());
+            }
+            final QuestionVersion finalVersion = version;
+            body.getQuestions().forEach(question -> {
+                if (question.getOptions() == null) {
+                    question.setOptions(new ArrayList<>());
+                }
+                if(AnswerShowTypeEnum.False.getCode().equals(type) && question.getOptions().isEmpty()) {
+                    throw new ServiceException(String.format("A3/A4题「%s」的第%s小题选项数据缺失，无法作答，请管理员在题库中重新维护该题", finalVersion.getTitle(), body.getQuestions().indexOf(question)+1));
+                }
+            });
+            // 标记每个小题按单选还是多选作答：题型9(A3/A4多选)恒为多选；
+            // 题型8(A3/A4单选)中混入的多选小题按正确选项数>1识别，保证考生能把多选小题选全
+            boolean multiType = A3A4Multiple.getCode().equals(questionType);
+            body.getQuestions().forEach(question -> {
+                long correctCnt = question.getOptions().stream()
+                        .filter(option -> Boolean.TRUE.equals(option.getAnswerFlag())).count();
+                question.setMulti(multiType || correctCnt > 1);
+            });
             if(AnswerShowTypeEnum.False.getCode().equals(type)) {
                 body.getQuestions().forEach(question -> {
                     question.setExplain("");
@@ -302,11 +355,29 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
     }
 
     /**
+     * 统计题干中填空标志（连续2个及以上下划线）的个数
+     *
+     * @param title 题干
+     * @return 空格个数
+     */
+    private int countBlank(String title){
+        if(StringUtils.isEmpty(title)){
+            return 0;
+        }
+        int count = 0;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("_{2,}").matcher(title);
+        while(matcher.find()){
+            count++;
+        }
+        return count;
+    }
+
+    /**
      * 获取B1、A3A4题型每小题分值，按照平均计算
      * @return
      */
     private BigDecimal getSubQuestionScoreByDivide(BigDecimal score, Integer  questionCount){
-        if(!StringUtils.isNull(score)){
+        if(!StringUtils.isNull(score) && questionCount!=null && questionCount>0){
             return new BigDecimal(Arith.div(score.doubleValue(), questionCount, 1));
         }else {
             return BigDecimal.ZERO;
@@ -341,6 +412,10 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             body.setSubScores("");
             body.setPaperQuestionId(questionVersionId);
             if(AnswerShowTypeEnum.False.getCode().equals(type)) {
+                // 考试场景：选项缺失时给出明确错误（而非静默空白导致考生无法作答）
+                if (body.getOptions() == null || body.getOptions().isEmpty()) {
+                    throw new ServiceException(String.format("题目「%s」的选项数据缺失，无法作答，请管理员在题库中重新维护该题", version.getTitle()));
+                }
                 body.getOptions().stream().forEach(option -> {
                     option.setAnswerFlag(false);
                 });
@@ -354,6 +429,19 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             body.setScore(score);
             body.setSubScores("");
             body.setPaperQuestionId(questionVersionId);
+            //填空题：题干中的空格存在但题库未维护对应答案时，按空的数量补齐答案条目，保证考生可作答且判分答案数一致
+            if (GapFilling.getCode().equals(questionType)) {
+                if (body.getAnswers() == null) {
+                    body.setAnswers(new ArrayList<>());
+                }
+                int needAnswerCount = Math.max(1, countBlank(body.getTitle()));
+                while (body.getAnswers().size() < needAnswerCount) {
+                    QuestionAnswer blankAnswer = new QuestionAnswer();
+                    blankAnswer.setSeqCode((body.getAnswers().size() + 1) + "");
+                    blankAnswer.setAnswer("");
+                    body.getAnswers().add(blankAnswer);
+                }
+            }
             if(AnswerShowTypeEnum.False.getCode().equals(type)) {
                 body.getAnswers().forEach(answer -> {
                     answer.setAnswer("");
@@ -371,6 +459,9 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             body.setScore(score);
             body.setSubScores("");
             body.setPaperQuestionId(questionVersionId);
+            if (body.getChoices() == null) {
+                body.setChoices(new ArrayList<>());
+            }
             if(AnswerShowTypeEnum.False.getCode().equals(type)) {
                 body.getChoices().forEach(choice -> {
                     choice.setAnswer("");
@@ -388,6 +479,25 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             body.setScore(score);
             body.setSubScores("");
             body.setPaperQuestionId(questionVersionId);
+            if (body.getQuestions() == null) {
+                body.setQuestions(new ArrayList<>());
+            }
+            body.getQuestions().forEach(question -> {
+                if (question.getOptions() == null) {
+                    question.setOptions(new ArrayList<>());
+                }
+                if(AnswerShowTypeEnum.False.getCode().equals(type) && question.getOptions().isEmpty()) {
+                    throw new ServiceException(String.format("A3/A4题「%s」的第%s小题选项数据缺失，无法作答，请管理员在题库中重新维护该题", version.getTitle(), body.getQuestions().indexOf(question)+1));
+                }
+            });
+            // 标记每个小题按单选还是多选作答：题型9(A3/A4多选)恒为多选；
+            // 题型8(A3/A4单选)中混入的多选小题按正确选项数>1识别，保证考生能把多选小题选全
+            boolean multiType = A3A4Multiple.getCode().equals(questionType);
+            body.getQuestions().forEach(question -> {
+                long correctCnt = question.getOptions().stream()
+                        .filter(option -> Boolean.TRUE.equals(option.getAnswerFlag())).count();
+                question.setMulti(multiType || correctCnt > 1);
+            });
             if(AnswerShowTypeEnum.False.getCode().equals(type)) {
                 body.getQuestions().forEach(question -> {
                     question.setExplain("");
@@ -439,10 +549,47 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
     public int insertQuestionBase(QuestionBase questionBase)
     {
         questionBase.setVersionNo(1);
-        questionBase.setRepoId(1);
+        // repoId 为所属章节的题库根节点；未显式传入时按 sectionId 推导，避免归属为空
+        if (questionBase.getRepoId() == null) {
+            questionBase.setRepoId(resolveRootRepoId(questionBase.getSectionId()));
+        }
         questionBase.setCreateTime(DateUtils.getNowDate());
         questionBase.setUpdateTime(DateUtils.getNowDate());
         return questionBaseMapper.insertQuestionBase(questionBase);
+    }
+
+    /**
+     * 根据章节id获取其所属题库根节点id。
+     * 章节自身即顶级节点（parent_id=0）时返回自身id；
+     * 否则从 ancestors（形如 0,100,105）中取首个非 0 的节点作为题库根。
+     *
+     * @param sectionId 章节节点id
+     * @return 题库根节点id，入参为空时返回 null
+     */
+    private Integer resolveRootRepoId(Integer sectionId)
+    {
+        if (sectionId == null) {
+            return null;
+        }
+        QuestionRepo section = questionRepoMapper.selectQuestionRepoByRepoId(sectionId.longValue());
+        if (section == null || section.getParentId() == null || section.getParentId() == 0L) {
+            return sectionId;
+        }
+        String ancestors = section.getAncestors();
+        if (StringUtils.isBlank(ancestors)) {
+            return sectionId;
+        }
+        for (String token : ancestors.split(",")) {
+            String node = token.trim();
+            if (node.length() > 0 && !"0".equals(node)) {
+                try {
+                    return Integer.valueOf(node);
+                } catch (NumberFormatException e) {
+                    return sectionId;
+                }
+            }
+        }
+        return sectionId;
     }
 
     /**
@@ -457,8 +604,12 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
         QuestionVersion query=new QuestionVersion();
         query.setBaseId(questionBase.getId());
         questionBase.setVersionNo(questionBase.getVersionNo()+1);
+        // 调整所属章节时同步刷新题库根节点归属，避免迁移章节后归属仍指向旧题库
+        if (questionBase.getSectionId() != null) {
+            questionBase.setRepoId(resolveRootRepoId(questionBase.getSectionId()));
+        }
         questionBase.setUpdateTime(DateUtils.getNowDate());
-        questionBase.setUpdateBy("1");
+        questionBase.setUpdateBy(SecurityUtils.getUserId() + "");
         return questionBaseMapper.updateQuestionBase(questionBase);
     }
 
@@ -549,6 +700,58 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
     }
 
     /**
+     * 一键清除指定题库章节（含子章节）下的全部试题（逻辑删除）
+     *
+     * @param sectionId 题库章节节点id
+     * @return 清除条数
+     */
+    @Override
+    public int clearQuestionsBySectionId(Integer sectionId)
+    {
+        if (sectionId == null) {
+            throw new ServiceException("请先选择题库");
+        }
+        return questionBaseMapper.clearQuestionsBySectionId(sectionId);
+    }
+
+    /**
+     * 一键清空整个题库（所有章节的试题，逻辑删除）
+     *
+     * @return 清除条数
+     */
+    @Override
+    public int clearAllQuestions()
+    {
+        return questionBaseMapper.clearAllQuestions();
+    }
+
+    /**
+     * 统计指定题库章节（含子章节）下未删除的试题数量
+     *
+     * @param sectionId 题库章节节点id
+     * @return 试题数量
+     */
+    @Override
+    public int countQuestionsBySectionId(Integer sectionId)
+    {
+        if (sectionId == null) {
+            return 0;
+        }
+        return questionBaseMapper.countQuestionsBySectionId(sectionId);
+    }
+
+    /**
+     * 统计整个题库未删除的试题数量
+     *
+     * @return 试题数量
+     */
+    @Override
+    public int countAllQuestions()
+    {
+        return questionBaseMapper.countAllQuestions();
+    }
+
+    /**
      * 导入试题
      * @param questions 试题列表
      * @param uuid 导入业务流水号
@@ -562,8 +765,9 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             throw new ServiceException("请检查导入文件，未读取到题目！");
         }
         AtomicInteger successAmount = new AtomicInteger();
+        // 组首判定统一走 fromName 题型解析（含别名），避免"配伍题/A3/A4题型"等写法不被识别为新题组起点、导致后续行被吞并入上一题组
         int[] array = IntStream.range(0, questions.size())
-                .filter(i -> (StringUtils.isNotEmpty(questions.get(i).getQuestionType())&&questions.get(i).getQuestionType().length()>2&&ExamConstants.QUESTIONTYPE_NAMES.contains(questions.get(i).getQuestionType().trim()))).toArray();
+                .filter(i -> (StringUtils.isNotEmpty(questions.get(i).getQuestionType())&&questions.get(i).getQuestionType().length()>2&&QuestionTypeEnum.fromName(questions.get(i).getQuestionType().trim())!=null)).toArray();
         redisCache.setCacheObject(String.format(ExamConstants.QUESTION_IMPORT_SUCCESS_AMOUNT,uuid), 0);
         redisCache.setCacheObject(String.format(ExamConstants.QUESTION_IMPORT_PRESET_AMOUNT,uuid), array.length);
         for(int i=0;i<array.length;i++){
@@ -619,6 +823,10 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             }
         }
         int currentAmount = failAmount + successAmount;
+        //数值型进度字段，供前端绘制进度条（原有 result 文本保持不变）
+        result.setPresetAmount(presetAmount < 0 ? 0 : presetAmount);
+        result.setSuccessAmount(successAmount);
+        result.setFailAmount(failAmount);
         if (failAmount > 0) {
             importInfo.insert(0, String.format("导入失败%s条数据，错误如下：",failAmount));
         }
@@ -746,29 +954,32 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
         int size = ExamConstants.QUESTION_EXPORT_SIZE;
         BigDecimal count = BigDecimal.valueOf(questions.size()).divide(BigDecimal.valueOf(size),0,RoundingMode.UP);
         int m = count.intValue();
-        for (int i = 0; i < m; i++) {
-            List<QuestionBase> questionBases;
-            int current = i * size;
-            if ((i + 1) == m) {
-                questionBases = questions.subList(current, questions.size());
-            } else {
-                questionBases = questions.subList(current, current + size);
-            }
-            if (questionBases.size() > 0) {
-                Future<List<QuestionTemplate>> submit = threadPoolTaskExecutor.submit(new Callable<List<QuestionTemplate>>() {
-                    @Override
-                    public List<QuestionTemplate> call() throws Exception {
-                        List<QuestionTemplate> result = getQuestionTemplates(questionBases,questionSource);
-                        return result;
-                    }
-                });
-                futures.add(submit);
-            }
-        }
+        // 使用独立的临时线程池执行分片导出，避免占用共享线程池后自身阻塞等待造成线程饿死
+        int threads = Math.max(1, Math.min(m, 4));
+        ExecutorService exportPool = Executors.newFixedThreadPool(threads);
         try {
+            for (int i = 0; i < m; i++) {
+                List<QuestionBase> questionBases;
+                int current = i * size;
+                if ((i + 1) == m) {
+                    questionBases = questions.subList(current, questions.size());
+                } else {
+                    questionBases = questions.subList(current, current + size);
+                }
+                if (questionBases.size() > 0) {
+                    Future<List<QuestionTemplate>> submit = exportPool.submit(new Callable<List<QuestionTemplate>>() {
+                        @Override
+                        public List<QuestionTemplate> call() throws Exception {
+                            List<QuestionTemplate> result = getQuestionTemplates(questionBases,questionSource);
+                            return result;
+                        }
+                    });
+                    futures.add(submit);
+                }
+            }
             for (Future future : futures) {
                 if(future!=null) {
-                    List<QuestionTemplate> result = (List<QuestionTemplate>) future.get();
+                    List<QuestionTemplate> result = (List<QuestionTemplate>) future.get(5, TimeUnit.MINUTES);
                     if (result.size() > 0) {
                         list.addAll(result);
                     }
@@ -776,6 +987,9 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             }
         } catch (Exception e) {
             log.error("导出试题异常", e);
+            throw new ServiceException("导出试题异常：" + e.getMessage());
+        } finally {
+            exportPool.shutdownNow();
         }
         return list;
     }
@@ -1101,8 +1315,12 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             if(questionTypeEnum==null){
                 throw new ServiceException(questionType+"题型不存在，导入失败");
             }
-            Integer repoId = ExamConstants.REPO_ID;
+            if(!questionTypeEnum.isEnabled()){
+                throw new ServiceException("题型「"+questionTypeEnum.getName()+"」已停用，导入失败");
+            }
             Integer sectionId = repoIdMap.get(template.getRepoName());
+            // repoId 取章节所属题库根节点，保证「题库/章节」归属完整
+            Integer repoId = resolveRootRepoId(sectionId);
             switch (questionTypeEnum){
                 case SingleChoice:
                 case MultipleChoice:
@@ -1146,7 +1364,6 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
      * @param template
      */
     private void formatTemplate(QuestionTemplate template){
-        template.setTitle(template.getTitle()+System.currentTimeMillis());
         template.setRepoName(StringUtils.isBlank(template.getRepoName())?"":template.getRepoName().trim());
         template.setQuestionType(StringUtils.isBlank(template.getQuestionType())?"":template.getQuestionType().trim());
         template.setTitle(StringUtils.isBlank(template.getTitle())?"":template.getTitle().trim());
@@ -1169,8 +1386,12 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
         if(countAll>0){
             throw new ServiceException("题目重复");
         }
-        insertQuestionBase(questionBase);
-        insertQuestionVersion(questionBase,title,content);
+        // 题目与版本在同一事务内写入，避免版本写入失败后留下无版本的孤儿题目
+        transactionTemplate.execute(status -> {
+            insertQuestionBase(questionBase);
+            insertQuestionVersion(questionBase,title,content);
+            return null;
+        });
     }
 
     /**
@@ -1190,7 +1411,7 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
         questionChoiceBody.setQuestionType(questionType);
         questionChoiceBody.setCreateBy(userId.toString());
         questionChoiceBody.setUpdateBy(userId.toString());
-        questionChoiceBody.setDeptId(deptId.intValue());
+        questionChoiceBody.setDeptId(deptId == null ? null : deptId.intValue());
         questionChoiceBody.setRepoId(repoId);
         questionChoiceBody.setSectionId(sectionId);
         questionChoiceBody.setLevel(Integer.parseInt(template.getLevel()));
@@ -1201,13 +1422,19 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             QuestionOption option = new QuestionOption();
             option.setContent(templateOption.getTitle().trim());
             String answer = template.getAnswer().trim().toUpperCase();
-            option.setSeqCode(templateOption.getAnswer().trim().toUpperCase());
-            if (answer.length() > 0 && answer.contains(templateOption.getAnswer().trim().toUpperCase())) {
+            //选项行的「答案」列填该选项字母，留空时按空串处理（判为非正确选项），避免空指针
+            String seqCode = StringUtils.isBlank(templateOption.getAnswer())?"":templateOption.getAnswer().trim().toUpperCase();
+            option.setSeqCode(seqCode);
+            if (answer.length() > 0 && seqCode.length() > 0 && answer.contains(seqCode)) {
                 option.setAnswerFlag(true);
             } else {
                 option.setAnswerFlag(false);
             }
             options.add(option);
+        }
+        // 导入防御：题干行后没有选项行时禁止入库，避免产生无法作答的坏题
+        if (options.isEmpty()) {
+            throw new ServiceException(String.format("题干「%s」未解析到选项行，请检查导入文件：题干下一行起每行一个选项，「题型」列留空", template.getTitle()));
         }
         questionChoiceBody.setOptions(options);
         saveQuestonByTemplate(questionChoiceBody,questionChoiceBody.getTitle(),JSONObject.toJSONString(questionChoiceBody));
@@ -1230,17 +1457,25 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
         questionAnswerBody.setQuestionType(questionType);
         questionAnswerBody.setCreateBy(userId.toString());
         questionAnswerBody.setUpdateBy(userId.toString());
-        questionAnswerBody.setDeptId(deptId.intValue());
+        questionAnswerBody.setDeptId(deptId == null ? null : deptId.intValue());
         questionAnswerBody.setRepoId(repoId);
         questionAnswerBody.setSectionId(sectionId);
         questionAnswerBody.setLevel(Integer.parseInt(template.getLevel()));
 
         List<QuestionAnswer> answers = new ArrayList<>();
-        for(int i=1;i<templates.size();i++){
-            QuestionTemplate templateOption = templates.get(i);
+        if (templates.size() > 1) {
+            for(int i=1;i<templates.size();i++){
+                QuestionTemplate templateOption = templates.get(i);
+                QuestionAnswer answer = new QuestionAnswer();
+                answer.setSeqCode(i+"");
+                answer.setAnswer(StringUtils.isBlank(templateOption.getAnswer())?"":templateOption.getAnswer().trim());
+                answers.add(answer);
+            }
+        } else if (StringUtils.isNotBlank(template.getAnswer())) {
+            //单行主观题：题干行的「答案」列即该题的正确答案（填空题单行录入时同样有效）
             QuestionAnswer answer = new QuestionAnswer();
-            answer.setSeqCode(i+"");
-            answer.setAnswer(templateOption.getAnswer().trim());
+            answer.setSeqCode("1");
+            answer.setAnswer(template.getAnswer().trim());
             answers.add(answer);
         }
         questionAnswerBody.setAnswers(answers);
@@ -1264,7 +1499,7 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
         questionB1Body.setQuestionType(questionType);
         questionB1Body.setCreateBy(userId.toString());
         questionB1Body.setUpdateBy(userId.toString());
-        questionB1Body.setDeptId(deptId.intValue());
+        questionB1Body.setDeptId(deptId == null ? null : deptId.intValue());
         questionB1Body.setRepoId(repoId);
         questionB1Body.setSectionId(sectionId);
         questionB1Body.setLevel(Integer.parseInt(template.getLevel()));
@@ -1276,7 +1511,7 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
             QuestionTemplate templateOption = templates.get(i);
             if(StringUtils.isEmpty(templateOption.getQuestionType())||i==0){
                 B1Option option = new B1Option();
-                option.setSeqCode(templateOption.getAnswer().trim().toUpperCase());
+                option.setSeqCode(StringUtils.isBlank(templateOption.getAnswer())?"":templateOption.getAnswer().trim().toUpperCase());
                 option.setContent(templateOption.getTitle().trim());
                 options.add(option);
                 String optionInfo = String.format("%s、%s",option.getSeqCode(),option.getContent());
@@ -1285,11 +1520,13 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
                 B1Choice b1Choice = new B1Choice();
                 b1Choice.setTitle(templateOption.getTitle().trim());
                 b1Choice.setExplain(templateOption.getExplain().trim());
-                b1Choice.setAnswer(templateOption.getAnswer().trim());
+                //答案字母统一大写存储，与选项字母(seqCode)口径一致，避免小写录入导致判分不匹配
+                b1Choice.setAnswer(StringUtils.isBlank(templateOption.getAnswer())?"":templateOption.getAnswer().trim().toUpperCase());
                 choices.add(b1Choice);
             }
         }
-        questionB1Body.setTitle(tilte);
+        // 分组异常时选项拼接title可能超长，截断保护避免写库报错（question_version.title 列宽 varchar(2000)）
+        questionB1Body.setTitle(tilte.length()>2000?tilte.substring(0,2000):tilte);
         questionB1Body.setOptions(options);
         questionB1Body.setChoices(choices);
         saveQuestonByTemplate(questionB1Body,questionB1Body.getTitle(),JSONObject.toJSONString(questionB1Body));
@@ -1311,7 +1548,7 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
         questionA3A4Body.setQuestionType(questionType);
         questionA3A4Body.setCreateBy(userId.toString());
         questionA3A4Body.setUpdateBy(userId.toString());
-        questionA3A4Body.setDeptId(deptId.intValue());
+        questionA3A4Body.setDeptId(deptId == null ? null : deptId.intValue());
         questionA3A4Body.setRepoId(repoId);
         questionA3A4Body.setSectionId(sectionId);
         questionA3A4Body.setLevel(Integer.parseInt(template.getLevel()));
@@ -1331,12 +1568,13 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
                 if(StringUtils.isNotBlank(templateOption.getQuestionType())){
                     questionChoice.setTitle(templateOption.getTitle().trim());
                     questionChoice.setExplain(templateOption.getExplain().trim());
-                    answer = templateOption.getAnswer().trim().toUpperCase();
+                    answer = StringUtils.isBlank(templateOption.getAnswer())?"":templateOption.getAnswer().trim().toUpperCase();
                 }else {
                     QuestionOption questionOption = new QuestionOption();
                     questionOption.setContent(templateOption.getTitle());
-                    questionOption.setSeqCode(templateOption.getAnswer());
-                    if (answer.length() > 0 && answer.contains(templateOption.getAnswer().trim().toUpperCase())) {
+                    String seqCode = StringUtils.isBlank(templateOption.getAnswer())?"":templateOption.getAnswer().trim().toUpperCase();
+                    questionOption.setSeqCode(seqCode);
+                    if (answer.length() > 0 && seqCode.length() > 0 && answer.contains(seqCode)) {
                         questionOption.setAnswerFlag(true);
                     } else {
                         questionOption.setAnswerFlag(false);
@@ -1345,6 +1583,10 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
                 }
             }
             questionChoice.setOptions(options);
+            // 导入防御：A3/A4 子题没有选项行时禁止入库
+            if (options.isEmpty()) {
+                throw new ServiceException(String.format("A3/A4题「%s」的子题「%s」未解析到选项行，请检查导入文件", questionA3A4Body.getTitle(), questionChoice.getTitle()));
+            }
             questions.add(questionChoice);
         }
         questionA3A4Body.setQuestions(questions);
@@ -1367,7 +1609,7 @@ public class QuestionBaseServiceImpl implements IQuestionBaseService
         questionTFBody.setQuestionType(questionType);
         questionTFBody.setCreateBy(userId.toString());
         questionTFBody.setUpdateBy(userId.toString());
-        questionTFBody.setDeptId(deptId.intValue());
+        questionTFBody.setDeptId(deptId == null ? null : deptId.intValue());
         questionTFBody.setRepoId(repoId);
         questionTFBody.setSectionId(sectionId);
         questionTFBody.setLevel(Integer.parseInt(template.getLevel()));

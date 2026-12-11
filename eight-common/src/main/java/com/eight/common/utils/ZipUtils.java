@@ -3,12 +3,16 @@ package com.eight.common.utils;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.OutputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 public class ZipUtils {
     private static final int BUFFER_SIZE = 2 * 1024;
+    /** zip 条目文件名统一使用 UTF-8 编码（会写入 UTF-8 标识位），Windows/macOS/Linux 解压工具均可正确显示中文名 */
+    private static final Charset ZIP_CHARSET = StandardCharsets.UTF_8;
 
     /**
      * 压缩成ZIP 方法1
@@ -37,20 +41,17 @@ public class ZipUtils {
      * @throws RuntimeException 压缩失败会抛出运行时异常
      */
     public static void toZip(List<File> srcFiles, OutputStream out, String localFilePath) throws RuntimeException {
-        try(ZipOutputStream zos = new ZipOutputStream(out)){
+        try(ZipOutputStream zos = new ZipOutputStream(out, ZIP_CHARSET)){
             for (File srcFile : srcFiles) {
                 byte[] buf = new byte[BUFFER_SIZE];
-                String filePath = srcFile.getPath();
-                //这里获取相对路径，就可以保留原文件路径
-                String relativePath = filePath.substring(localFilePath.length());
-                zos.putNextEntry(new ZipEntry(relativePath));
+                zos.putNextEntry(new ZipEntry(srcFile.getName()));
                 int len;
-                FileInputStream in = new FileInputStream(srcFile);
-                while ((len = in.read(buf)) != -1) {
-                    zos.write(buf, 0, len);
+                try (FileInputStream in = new FileInputStream(srcFile)) {
+                    while ((len = in.read(buf)) != -1) {
+                        zos.write(buf, 0, len);
+                    }
                 }
                 zos.closeEntry();
-                in.close();
             }
         } catch (Exception e) {
             throw new RuntimeException("zip error from ZipUtils", e);

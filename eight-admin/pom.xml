@@ -49,18 +49,6 @@
             <artifactId>eight-framework</artifactId>
         </dependency>
 
-        <!-- 定时任务-->
-        <dependency>
-            <groupId>com.eight</groupId>
-            <artifactId>eight-quartz</artifactId>
-        </dependency>
-
-        <!-- 代码生成-->
-        <dependency>
-            <groupId>com.eight</groupId>
-            <artifactId>eight-generator</artifactId>
-        </dependency>
-
         <!-- 考试系统-->
         <dependency>
             <groupId>com.eight</groupId>

@@ -60,14 +60,8 @@
                         <el-checkbox-group v-model="form.patternList" size="small" >
                           <el-checkbox-button v-for="dict in dict.type.paper_pattern" :label="dict.value" :key="dict.value">{{dict.label}}</el-checkbox-button>
                         </el-checkbox-group>
-                      </el-form-item>
-                    </el-col>
-                  </el-row>
-                  <el-row>
-                    <el-col :span="24">
-                      <el-form-item label="阅卷人" prop="grades">
-                          <el-button :key="index" v-for="(grade,index) in form.gradeUsers" type="primary" plain  size="mini" @click="form.gradeUsers.splice(index,1)">{{grade.userName+'-'+grade.nickName}}<i class="el-icon-delete el-icon--right"></i></el-button>
-                          <el-button type="primary" plain icon="el-icon-plus" size="mini" @click="questionGradeUsers()">添加</el-button>
+                        <el-input-number v-if="form.patternList && form.patternList.indexOf('3') !== -1" v-model="form.switchLimit" :min="0" :max="99" size="mini" style="margin-left:12px" controls-position="right" />
+                        <span v-if="form.patternList && form.patternList.indexOf('3') !== -1" style="margin-left:6px;font-size:12px;color:#909399">切屏次数上限(0不限)</span>
                       </el-form-item>
                     </el-col>
                   </el-row>
@@ -212,7 +206,7 @@
 </template>
 
 <script>
-import { getPaper, delPaper, createPaper, updatePaper, editPaper } from "@/api/paper/paper";
+import { getPaper, createPaper, updatePaper } from "@/api/paper/paper";
 import { listRepo } from "@/api/paper/repo";
 import {  allocatedUserList } from "@/api/system/role";
 import { listDept } from "@/api/system/dept";
@@ -289,13 +283,15 @@ export default {
         paperType: [
           { required: true, message: "试卷类型不能为空", trigger: "blur" }
         ],
+        duration: [
+          { required: true, message: "考试时长不能为空", trigger: "blur" }
+        ],
       }
     };
   },
   created() {
     this.configList = [];
     this.handleAdd();
-    this.handleUpdate(150);
     this.getTreeselect();
   },
   methods: {
@@ -337,7 +333,7 @@ export default {
         paperName: null,
         beginTime: null,
         endTime: null,
-        duration: null,
+        duration: 60,
         paperScore: null,
         status: null,
         paperType: null,
@@ -349,6 +345,7 @@ export default {
         updateBy: null,
         updateTime: null,
         patternList: [],
+        switchLimit: 0,
       };
       this.resetForm("form");
     },
@@ -406,9 +403,10 @@ export default {
           this.form.depts.split(",").forEach(dept=>{this.form.deptList.push(dept)});
         }
         if(!this.form.groups){
-          this.form.groups=[{ groupName:'2'}];
+          this.form.groups=[{ groupName:'2', questions:[] }];
         }
-        if(!this.form.grades){
+        // 阅卷人列表兜底初始化，提交时按此字段拼接，缺失会抛空指针
+        if(!this.form.gradeUsers){
           this.form.gradeUsers = [];
         }
         if(this.form.beginTime){
@@ -447,18 +445,22 @@ export default {
           this.form.beginTime = this.parseTime(this.paperTime[0]);
           this.form.endTime = this.parseTime(this.paperTime[1]);
           this.initPattern();
+          this.form.paperScore = this.configList.reduce((sum, c) => sum + (c.questionAmount || 0) * (c.defaultScore || 0), 0);
+          // 动态组卷类型码为 0，新增与修改都要显式传，避免落库默认值导致类型显示错误
+          this.form.composeType = "0";
 
           if (this.form.id != null) {
             updatePaper(this.form).then(response => {
               this.$modal.msgSuccess("修改成功");
-              this.open = false;
+              // 关闭当前组卷页签并回到试卷列表并刷新
+              this.$tab.closeOpenPage({ path: '/paper/paper', query: { t: Date.now() } });
             });
           } else {
             this.form.configs = this.configList;
-            this.form.composeType = "0";
             createPaper(this.form).then(response => {
               this.$modal.msgSuccess("新增成功");
-              this.open = false;
+              // 关闭当前组卷页签并回到试卷列表并刷新
+              this.$tab.closeOpenPage({ path: '/paper/paper', query: { t: Date.now() } });
             });
           }
         }
@@ -474,16 +476,6 @@ export default {
         patterns=patterns.substring(0,patterns.length-1);
       }
       this.form.patterns = patterns;
-    },
-    /** 删除按钮操作 */
-    handleDelete(row) {
-      const ids = row.id || this.ids;
-      this.$modal.confirm('是否确认删除考试试卷编号为"' + ids + '"的数据项？').then(function() {
-        return delPaper(ids);
-      }).then(() => {
-        this.getList();
-        this.$modal.msgSuccess("删除成功");
-      }).catch(() => {});
     },
     /** 转换部门数据结构 */
     normalizer(node) {

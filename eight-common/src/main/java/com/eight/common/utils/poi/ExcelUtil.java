@@ -317,13 +317,47 @@ public class ExcelUtil<T>
     {
         this.type = Type.IMPORT;
         this.wb = WorkbookFactory.create(is);
-        List<T> list = new ArrayList<T>();
         // 如果指定sheet名,则取指定sheet中的内容 否则默认指向第1个sheet
         Sheet sheet = StringUtils.isNotEmpty(sheetName) ? wb.getSheet(sheetName) : wb.getSheetAt(0);
         if (sheet == null)
         {
             throw new IOException("文件sheet不存在");
         }
+        return parseSheet(sheet, wb, titleNum);
+    }
+
+    /**
+     * 对excel表单的所有sheet都转换成list并合并（空sheet或仅表头时跳过）
+     * 解决"一个Excel多工作表"的批量导入场景
+     *
+     * @param is 输入流
+     * @return 转换后集合
+     */
+    public List<T> importExcelAllSheets(InputStream is) throws Exception
+    {
+        this.type = Type.IMPORT;
+        this.wb = WorkbookFactory.create(is);
+        List<T> all = new ArrayList<T>();
+        int total = wb.getNumberOfSheets();
+        for (int i = 0; i < total; i++)
+        {
+            Sheet sheet = wb.getSheetAt(i);
+            if (sheet == null || sheet.getLastRowNum() < 1)
+            {
+                // 空sheet或仅表头，跳过
+                continue;
+            }
+            all.addAll(parseSheet(sheet, wb, 0));
+        }
+        return all;
+    }
+
+    /**
+     * 解析单个 Sheet 为 List，供 importExcel / importExcelAllSheets 共用
+     */
+    private List<T> parseSheet(Sheet sheet, Workbook wb, int titleNum) throws Exception
+    {
+        List<T> list = new ArrayList<T>();
         boolean isXSSFWorkbook = !(wb instanceof HSSFWorkbook);
         Map<String, PictureData> pictures;
         if (isXSSFWorkbook)

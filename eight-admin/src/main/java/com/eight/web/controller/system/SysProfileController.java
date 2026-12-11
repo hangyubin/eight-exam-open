@@ -13,6 +13,7 @@ import com.eight.common.annotation.Log;
 import com.eight.common.config.EightConfig;
 import com.eight.common.core.controller.BaseController;
 import com.eight.common.core.domain.AjaxResult;
+import com.eight.common.core.domain.entity.SysDept;
 import com.eight.common.core.domain.entity.SysUser;
 import com.eight.common.core.domain.model.LoginUser;
 import com.eight.common.enums.BusinessType;
@@ -21,7 +22,11 @@ import com.eight.common.utils.StringUtils;
 import com.eight.common.utils.file.FileUploadUtils;
 import com.eight.common.utils.file.MimeTypeUtils;
 import com.eight.framework.web.service.TokenService;
+import com.eight.system.mapper.SysDeptMapper;
+import com.eight.system.service.ISysDeptService;
 import com.eight.system.service.ISysUserService;
+
+import java.util.List;
 
 /**
  * 个人信息 业务处理
@@ -34,6 +39,12 @@ public class SysProfileController extends BaseController
 {
     @Autowired
     private ISysUserService userService;
+
+    @Autowired
+    private ISysDeptService deptService;
+
+    @Autowired
+    private SysDeptMapper deptMapper;
 
     @Autowired
     private TokenService tokenService;
@@ -53,6 +64,20 @@ public class SysProfileController extends BaseController
     }
 
     /**
+     * 个人中心可选部门树：考生自助调整所属部门用。
+     * 直接走 Mapper 避免数据权限切面影响普通考生；顶级机构(parent_id=0)不作为可选部门。
+     */
+    @GetMapping("/deptTree")
+    public AjaxResult deptTree()
+    {
+        SysDept query = new SysDept();
+        query.setStatus("0");
+        List<SysDept> depts = deptMapper.selectDeptList(query);
+        depts.removeIf(d -> d.getParentId() == null || d.getParentId() == 0L);
+        return AjaxResult.success(deptService.buildDeptTreeSelect(depts));
+    }
+
+    /**
      * 修改用户
      */
     @Log(title = "个人信息", businessType = BusinessType.UPDATE)
@@ -62,6 +87,9 @@ public class SysProfileController extends BaseController
         LoginUser loginUser = getLoginUser();
         SysUser sysUser = loginUser.getUser();
         user.setUserName(sysUser.getUserName());
+        // 必须在唯一性校验之前设置：checkPhoneUnique/checkEmailUnique 依赖 userId 排除本人，
+        // 否则考生二次修改自己已保存的手机号/邮箱会被误判"已存在"
+        user.setUserId(sysUser.getUserId());
         if (StringUtils.isNotEmpty(user.getPhonenumber()) && !userService.checkPhoneUnique(user))
         {
             return error("修改用户'" + user.getUserName() + "'失败，手机号码已存在");
@@ -70,10 +98,30 @@ public class SysProfileController extends BaseController
         {
             return error("修改用户'" + user.getUserName() + "'失败，邮箱账号已存在");
         }
-        user.setUserId(sysUser.getUserId());
         user.setPassword(null);
         user.setAvatar(null);
-        user.setDeptId(null);
+        // 部门自助变更：考生可在个人中心调整所属部门（考试大厅按部门展示分配的试卷）。
+        // 校验口径与部门树一致：目标部门必须存在于「启用+未删除(selectDeptList 自带 del_flag='0')且非顶级机构」的部门集合中；
+        // 注意不能用 selectDeptById 校验——其 SQL 不查询 del_flag，已删除部门会被误放行
+        SysDept newDept = null;
+        if (user.getDeptId() != null && !user.getDeptId().equals(sysUser.getDeptId()))
+        {
+            SysDept check = new SysDept();
+            check.setStatus("0");
+            List<SysDept> validDepts = deptMapper.selectDeptList(check);
+            newDept = validDepts.stream()
+                    .filter(d -> user.getDeptId().equals(d.getDeptId())
+                            && d.getParentId() != null && d.getParentId() != 0L)
+                    .findFirst().orElse(null);
+            if (newDept == null)
+            {
+                return error("修改失败，所选部门无效");
+            }
+        }
+        else
+        {
+            user.setDeptId(null);
+        }
         if (userService.updateUserProfile(user) > 0)
         {
             // 更新缓存用户信息
@@ -81,6 +129,11 @@ public class SysProfileController extends BaseController
             sysUser.setPhonenumber(user.getPhonenumber());
             sysUser.setEmail(user.getEmail());
             sysUser.setSex(user.getSex());
+            if (newDept != null)
+            {
+                sysUser.setDeptId(newDept.getDeptId());
+                sysUser.setDept(newDept);
+            }
             tokenService.setLoginUser(loginUser);
             return success();
         }

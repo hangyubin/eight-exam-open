@@ -11,6 +11,7 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.servlet.http.HttpServletResponse;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 考试试卷Service接口
@@ -38,11 +39,21 @@ public interface IExamPaperService
 
     /**
      * 修改考试试卷
-     * 
+     *
      * @param examPaper 考试试卷
      * @return 结果
      */
     public int updateExamPaper(ExamPaper examPaper);
+
+    /**
+     * 试卷审题审核（通过/驳回），审核通过后才允许发布
+     *
+     * @param id          试卷id
+     * @param auditStatus 审核结果 1通过 2驳回
+     * @param auditRemark 审核意见（驳回时必填）
+     * @return 结果
+     */
+    public int auditPaper(Integer id, String auditStatus, String auditRemark);
 
     /**
      * 批量删除考试试卷
@@ -122,12 +133,12 @@ public interface IExamPaperService
     List<ExamPaperBody> selectExamineePaperList(ExamPaper examPaper);
 
     /**
-     * 查询单个阅卷老师试卷列表
+     * 考试管理：全部试卷列表（含考生数/已交卷/平均分/最高分/及格数统计，不分部门）
      *
      * @param examPaper 考试试卷
-     * @return 考试试卷集合
+     * @return 统计结果集合
      */
-    List<ExamPaper> selectMarkPaperList(ExamPaper examPaper);
+    List<java.util.Map<String, Object>> selectPaperManageList(ExamPaper examPaper);
 
     /**
      * 动态获取试题
@@ -138,6 +149,13 @@ public interface IExamPaperService
     ExamPaperReponseBody getQuestions(ExamPaperBody examPaperBody,String type);
 
     /**
+     * 抽题组卷前预览各题型可用题量与预计总分
+     * @param examPaperBody
+     * @return 每种题型：available可用/requested需求/defaultScore小题分/subtotal小计
+     */
+    List<Map<String, Object>> countQuestions(ExamPaperBody examPaperBody);
+
+    /**
      * 初始化考生答卷总表信息，如果已存在答卷明细则清空
      * @param paperId
      * @param userId
@@ -145,6 +163,20 @@ public interface IExamPaperService
      * @return
      */
     ExamPaperExaminee initExamPaperExaminee(Integer paperId, Integer userId, Date nowDate, String questionOrder);
+
+    /**
+     * 初始化考生答卷记录（指定目标状态）
+     * @param status 0=作答中（进入考试），1=已交卷（提交）
+     */
+    ExamPaperExaminee initExamPaperExaminee(Integer paperId, Integer userId, Date nowDate, String questionOrder, String status);
+
+    /**
+     * 确保考生答卷记录存在（首次进入创建 status=0；已存在则原样返回，不清空已作答内容）
+     * @param paperId 试卷id
+     * @param userId 考生id
+     * @param questionOrder 试题顺序快照
+     */
+    ExamPaperExaminee ensureExamineeRecord(Integer paperId, Integer userId, String questionOrder);
 
     /**
      * 导出对应试卷所有考生考试列表
@@ -168,6 +200,23 @@ public interface IExamPaperService
     void downLoadExport(HttpServletResponse response, String uuid);
 
     /**
+     * 导出单个考生答卷（Word 试卷，含作答、正确答案、每题判分）
+     *
+     * @param response     响应对象
+     * @param paperId      试卷ID
+     * @param targetUserId 目标考生ID（为空时导出当前登录人本人答卷）
+     * @param viewAll      是否允许查看他人答卷（管理员/监考权限）
+     */
+    void exportPaperByExaminee(HttpServletResponse response, Integer paperId, Long targetUserId, boolean viewAll);
+
+    /**
+     * 标记导出任务整体失败（异步线程异常时调用）
+     * @param uuid
+     * @param message
+     */
+    void markExportFailed(String uuid, String message);
+
+    /**
      * 从数据库获取考试答卷信息
      * @param id
      * @param userId
@@ -182,16 +231,23 @@ public interface IExamPaperService
     void copyPaper(Integer id);
 
     /**
-     * 加载考生到redis阅卷列表
-     * @param paperId
+     * 切屏上报：累加切屏次数与本次切屏时长（秒），超限时触发强制收卷
+     * @return 切屏次数/时长/上限/是否超限
      */
-    void loadExamineeMarkQueue(Integer paperId);
+    Map<String, Object> reportSwitch(Integer paperId, Long userId, Integer duration);
 
     /**
-     * 人脸识别
-     * @param file
-     * @param paperId
-     * @return
+     * 强制收卷：替未交卷考生提交并触发异步阅卷
      */
-    boolean face(MultipartFile file, Integer paperId,String imageType);
+    void forceSubmitPaper(Integer paperId, Long userId);
+
+    /**
+     * 退回重答：清空答卷与成绩，重置为未交卷
+     */
+    void rollbackPaper(Integer paperId, Long userId);
+
+    /**
+     * 任务试卷计时：返回本次考试的结束时间(endTime)与服务端剩余秒数(remainSeconds)
+     */
+    JSONObject resolveTaskPaperTimer(Integer paperId, Long userId, Integer duration);
 }

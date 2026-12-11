@@ -1,39 +1,52 @@
 <template>
   <div class="register">
-    <el-form ref="registerForm" :model="registerForm" :rules="registerRules" class="register-form">
-      <h3 class="title"></h3>
-      <el-form-item prop="username">
-        <el-input v-model="registerForm.username" type="text" auto-complete="off" placeholder="账号">
+    <el-form ref="registerForm" :model="registerForm" :rules="registerRules" label-position="top" class="register-form">
+      <h3 class="title">注册账号</h3>
+      <el-form-item label="姓名" prop="nickName">
+        <el-input v-model="registerForm.nickName" type="text" auto-complete="off" placeholder="请输入真实姓名">
           <svg-icon slot="prefix" icon-class="user" class="el-input__icon input-icon" />
         </el-input>
       </el-form-item>
-      <el-form-item prop="password">
+      <el-form-item label="注册账号" prop="username">
+        <el-input v-model="registerForm.username" type="text" auto-complete="off" placeholder="请输入账号">
+          <svg-icon slot="prefix" icon-class="user" class="el-input__icon input-icon" />
+        </el-input>
+        <div class="form-tip">2-20 个字符，注册成功后用于登录</div>
+      </el-form-item>
+      <el-form-item label="密码" prop="password">
         <el-input
           v-model="registerForm.password"
           type="password"
           auto-complete="off"
-          placeholder="密码"
-          @keyup.enter.native="handleRegister"
+          placeholder="请输入密码"
         >
           <svg-icon slot="prefix" icon-class="password" class="el-input__icon input-icon" />
         </el-input>
+        <div class="form-tip">5-20 个字符</div>
       </el-form-item>
-      <el-form-item prop="confirmPassword">
+      <el-form-item label="确认密码" prop="confirmPassword">
         <el-input
           v-model="registerForm.confirmPassword"
           type="password"
           auto-complete="off"
-          placeholder="确认密码"
+          placeholder="请再次输入密码"
           @keyup.enter.native="handleRegister"
         >
           <svg-icon slot="prefix" icon-class="password" class="el-input__icon input-icon" />
         </el-input>
       </el-form-item>
-      <el-form-item prop="code" v-if="captchaEnabled">
+      <el-form-item label="所属医院/科室" prop="deptId">
+        <treeselect
+          v-model="registerForm.deptId"
+          :options="deptOptions"
+          placeholder="请选择所属医院/科室"
+        />
+      </el-form-item>
+      <el-form-item label="验证码" prop="code" v-if="captchaEnabled">
         <el-input
           v-model="registerForm.code"
           auto-complete="off"
-          placeholder="验证码"
+          placeholder="请输入验证码"
           style="width: 63%"
           @keyup.enter.native="handleRegister"
         >
@@ -67,10 +80,13 @@
 </template>
 
 <script>
-import { getCodeImg, register } from "@/api/login";
+import { getCodeImg, register, getRegisterDepts } from "@/api/login";
+import Treeselect from "@riophae/vue-treeselect";
+import "@riophae/vue-treeselect/dist/vue-treeselect.css";
 
 export default {
   name: "Register",
+  components: { Treeselect },
   data() {
     const equalToPassword = (rule, value, callback) => {
       if (this.registerForm.password !== value) {
@@ -81,14 +97,22 @@ export default {
     };
     return {
       codeUrl: "",
+      // 可选部门树（来自部门管理，不含顶级机构）
+      deptOptions: [],
       registerForm: {
+        nickName: "",
         username: "",
         password: "",
         confirmPassword: "",
+        deptId: null,
         code: "",
         uuid: ""
       },
       registerRules: {
+        nickName: [
+          { required: true, trigger: "blur", message: "请输入姓名" },
+          { min: 2, max: 30, message: '姓名长度必须介于 2 和 30 之间', trigger: 'blur' }
+        ],
         username: [
           { required: true, trigger: "blur", message: "请输入您的账号" },
           { min: 2, max: 20, message: '用户账号长度必须介于 2 和 20 之间', trigger: 'blur' }
@@ -101,6 +125,9 @@ export default {
           { required: true, trigger: "blur", message: "请再次输入您的密码" },
           { required: true, validator: equalToPassword, trigger: "blur" }
         ],
+        deptId: [
+          { required: true, trigger: "change", message: "请选择所属医院/科室" }
+        ],
         code: [{ required: true, trigger: "change", message: "请输入验证码" }]
       },
       loading: false,
@@ -109,8 +136,15 @@ export default {
   },
   created() {
     this.getCode();
+    this.getDeptTree();
   },
   methods: {
+    /** 查询注册可选部门树 */
+    getDeptTree() {
+      getRegisterDepts().then(res => {
+        this.deptOptions = res.data;
+      });
+    },
     getCode() {
       getCodeImg().then(res => {
         this.captchaEnabled = res.captchaEnabled === undefined ? true : res.captchaEnabled;
@@ -175,6 +209,21 @@ export default {
     height: 39px;
     width: 14px;
     margin-left: 2px;
+  }
+  // 顶部 label 布局：收紧间距，避免表单过高
+  .el-form-item {
+    margin-bottom: 14px;
+  }
+  .el-form-item__label {
+    padding: 0 0 2px 0;
+    line-height: 20px;
+    font-size: 14px;
+  }
+  .form-tip {
+    font-size: 12px;
+    color: #909399;
+    line-height: 16px;
+    margin-top: 2px;
   }
 }
 .register-tip {
